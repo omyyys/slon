@@ -1,6 +1,4 @@
-include "moves.sbpl"
-
-define MOVE_TEXT_SIZE 6
+include "notation.sbpl"
 
 func print_position ptr@Position : in
     let position
@@ -22,21 +20,6 @@ func print_position ptr@Position : in
     end
 
     "\n   a b c d e f g h\n" puts
-end
-
-func write_square string int64 : in
-    let text square
-    text 0 'a' square file_of + char$$
-    text 1 '1' square rank_of + char$$
-end
-
-; The missing promotion doubles as the terminator
-func write_move string ptr@Move : in
-    let text move
-    text move Move.from ?? write_square
-    text 2 + move Move.to ?? write_square
-    text 4 move Move.promotion ?? char$$
-    text 5 '\0' char$$
 end
 
 func print_moves ptr@Array : in
@@ -91,11 +74,12 @@ func repl : in
     var position Position
     var moves Array
     var line Buffer
+    declare coordinate char MOVE_TEXT_SIZE
 
     position start_position
     position moves legal_moves
 
-    "Enter moves like e2e4, or e7e8q to promote. Commands: moves, board, quit" puts
+    "Enter moves in standard notation. Commands: moves, board, quit" puts
     position print_position
 
     while true do
@@ -112,6 +96,12 @@ func repl : in
         if input "board" streq? then position print_position continue end
 
         moves input find_move let move
+        if move NULL = then
+            if position moves input coordinate san_to_coordinate then
+                moves coordinate find_move let move
+            end
+        end
+
         if move NULL = then
             "Illegal move: " prints input puts
             continue
