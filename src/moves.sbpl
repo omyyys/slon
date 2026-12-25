@@ -1,0 +1,256 @@
+include "array.sbpl"
+include "position.sbpl"
+
+; File and rank offsets, with the rook directions before the bishop directions
+[
+    0 1   1  0    0 -1   -1 0
+    1 1   1 -1   -1 -1   -1 1
+
+] drop let QUEEN_STEPS
+
+[
+     1  2    2  1    2 -1    1 -2
+    -1 -2   -2 -1   -2  1   -1  2
+
+] drop let KNIGHT_STEPS
+
+define ROOK_DIRECTIONS 0 4
+define BISHOP_DIRECTIONS 4 8
+define ALL_DIRECTIONS 0 8
+
+func offset_square int64 int64 int64 : int64 in
+    let square file_step rank_step
+    square file_of file_step + let file
+    square rank_of rank_step + let rank
+
+    if file 0 < file 7 > || rank 0 < || rank 7 > || then NO_SQUARE return end
+    file rank square_at
+end
+
+func step_square int64 ptr@int64 int64 : int64 in
+    let square steps i
+    square steps i 2 * int64?? steps i 2 * 1 + int64?? offset_square
+end
+
+func holds? ptr@Position int64 char : bool in
+    let position square piece
+    if square NO_SQUARE = then false return end
+    position square piece_at piece =
+end
+
+func forward bool : int64 in
+    if then 1 else -1 end
+end
+
+func attacked? ptr@Position int64 bool : bool in
+    let position square by_white
+
+    by_white forward negi64 let backward
+    'p' by_white colour_piece let pawn
+    if position square -1 backward offset_square pawn holds? then true return end
+    if position square 1 backward offset_square pawn holds? then true return end
+
+    'n' by_white colour_piece let knight
+    0 let i
+    while i 8 < do
+        if position square KNIGHT_STEPS i step_square knight holds? then true return end
+        i 1 + let i
+    end
+
+    0 let i
+    while i 8 < do
+        if i 4 < then 'r' else 'b' end let slider
+        square QUEEN_STEPS i step_square let from
+        true let adjacent
+
+        while from NO_SQUARE != do
+            position from piece_at let piece
+
+            if piece EMPTY != then
+                piece piece_kind let kind
+                kind 'q' = kind slider = || kind 'k' = adjacent && || let attacks
+                if piece by_white colour_is? attacks && then true return end
+                break
+            end
+
+            from QUEEN_STEPS i step_square let from
+            false let adjacent
+        end
+
+        i 1 + let i
+    end
+
+    false
+end
+
+func in_check? ptr@Position bool : bool in
+    let position white
+    'k' white colour_piece let king
+
+    0 let square
+    while square BOARD_SIZE < do
+        if position square piece_at king = then
+            position square white ! attacked? return
+        end
+
+        square 1 + let square
+    end
+
+    false
+end
+
+func add_move ptr@Array int64 int64 char : in
+    let moves from to promotion
+    var move Move
+    move Move.from from !!
+    move Move.to to !!
+    move Move.promotion promotion !!
+    moves move arraypush
+end
+
+func add_pawn_move ptr@Array int64 int64 : in
+    let moves from to
+
+    if to rank_of 0 = to rank_of 7 = || then
+        moves from to 'q' add_move
+        moves from to 'r' add_move
+        moves from to 'b' add_move
+        moves from to 'n' add_move
+    else
+        moves from to NO_PROMOTION add_move
+    end
+end
+
+func pawn_moves ptr@Position ptr@Array int64 : in
+    let position moves from
+    position Position.white_to_move ?? let white
+    white forward let ahead
+    if white then 1 else 6 end let start_rank
+
+    from 0 ahead offset_square let to
+    if position to EMPTY holds? then
+        moves from to add_pawn_move
+
+        from 0 ahead 2 * offset_square let to
+        if from rank_of start_rank = position to EMPTY holds? && then
+            moves from to NO_PROMOTION add_move
+        end
+    end
+
+    -1 let side
+    while side 1 <= do
+        from side ahead offset_square let to
+
+        if to NO_SQUARE != then
+            position to piece_at white ! colour_is? let captures
+            if captures to position Position.en_passant ?? = || then
+                moves from to add_pawn_move
+            end
+        end
+
+        side 2 + let side
+    end
+end
+
+func step_moves ptr@Position ptr@Array int64 ptr@int64 int64 int64 bool : in
+    let position moves from steps i last slides
+    position Position.white_to_move ?? let white
+
+    while i last < do
+        from steps i step_square let to
+
+        while to NO_SQUARE != do
+            position to piece_at let target
+            if target white colour_is? ! then moves from to NO_PROMOTION add_move end
+            if target EMPTY != slides ! || then break end
+
+            to steps i step_square let to
+        end
+
+        i 1 + let i
+    end
+end
+
+; Whether the king lands in check is left to legal_moves
+func castling_moves ptr@Position ptr@Array int64 : in
+    let position moves king
+    position Position.white_to_move ?? let white
+    position Position.castling ?? let rights
+
+    rights if white then WHITE_KINGSIDE else BLACK_KINGSIDE end & let kingside
+    rights if white then WHITE_QUEENSIDE else BLACK_QUEENSIDE end & let queenside
+
+    if kingside queenside | 0 = then return end
+    if position white in_check? then return end
+
+    if kingside then
+        position king 1 + EMPTY holds? position king 2 + EMPTY holds? && let clear
+        if clear position king 1 + white ! attacked? ! && then
+            moves king king 2 + NO_PROMOTION add_move
+        end
+    end
+
+    if queenside then
+        position king 1 - EMPTY holds? position king 2 - EMPTY holds? && position king 3 - EMPTY holds? && let clear
+        if clear position king 1 - white ! attacked? ! && then
+            moves king king 2 - NO_PROMOTION add_move
+        end
+    end
+end
+
+func piece_moves ptr@Position ptr@Array int64 : in
+    let position moves from
+    position from piece_at piece_kind let kind
+
+    if kind 'p' = then
+        position moves from pawn_moves
+
+    elif kind 'n' = then
+        position moves from KNIGHT_STEPS ALL_DIRECTIONS false step_moves
+
+    elif kind 'b' = then
+        position moves from QUEEN_STEPS BISHOP_DIRECTIONS true step_moves
+
+    elif kind 'r' = then
+        position moves from QUEEN_STEPS ROOK_DIRECTIONS true step_moves
+
+    elif kind 'q' = then
+        position moves from QUEEN_STEPS ALL_DIRECTIONS true step_moves
+
+    elif kind 'k' = then
+        position moves from QUEEN_STEPS ALL_DIRECTIONS false step_moves
+        position moves from castling_moves
+    end
+end
+
+func legal_moves ptr@Position ptr@Array : in
+    let position moves
+    position Position.white_to_move ?? let white
+    moves sizeof@Move arrayinit
+
+    var candidates Array
+    candidates sizeof@Move arrayinit
+
+    0 let square
+    while square BOARD_SIZE < do
+        if position square piece_at white colour_is? then
+            position candidates square piece_moves
+        end
+
+        square 1 + let square
+    end
+
+    var next Position
+
+    0 let i
+    while i candidates arraylen < do
+        candidates i array& ptr@Move let move
+        next position sizeof@Position memcpy
+        next move play_move
+        if next white in_check? ! then moves move arraypush end
+
+        i 1 + let i
+    end
+
+    candidates arrayfree
+end

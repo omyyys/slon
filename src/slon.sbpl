@@ -1,0 +1,135 @@
+include "moves.sbpl"
+
+define MOVE_TEXT_SIZE 6
+
+func print_position ptr@Position : in
+    let position
+
+    '\n' putchar
+    7 let rank
+    while rank 0 >= do
+        rank 1 + printi64 ' ' putchar
+
+        0 let file
+        while file 8 < do
+            ' ' putchar
+            position file rank square_at piece_at putchar
+            file 1 + let file
+        end
+
+        '\n' putchar
+        rank 1 - let rank
+    end
+
+    "\n   a b c d e f g h\n" puts
+end
+
+func write_square string int64 : in
+    let text square
+    text 0 'a' square file_of + char$$
+    text 1 '1' square rank_of + char$$
+end
+
+; The missing promotion doubles as the terminator
+func write_move string ptr@Move : in
+    let text move
+    text move Move.from ?? write_square
+    text 2 + move Move.to ?? write_square
+    text 4 move Move.promotion ?? char$$
+    text 5 '\0' char$$
+end
+
+func print_moves ptr@Array : in
+    let moves
+    declare text char MOVE_TEXT_SIZE
+
+    0 let i
+    while i moves arraylen < do
+        text moves i array& ptr@Move write_move
+        text prints ' ' putchar
+        i 1 + let i
+    end
+
+    '\n' putchar
+end
+
+func find_move ptr@Array string : ptr@Move in
+    let moves input
+    declare text char MOVE_TEXT_SIZE
+
+    0 let i
+    while i moves arraylen < do
+        moves i array& ptr@Move let move
+        text move write_move
+        if text input streq? then move return end
+        i 1 + let i
+    end
+
+    NULL ptr@Move
+end
+
+; fgets cannot tell an empty line from the end of input
+func read_line ptr@Buffer : bool in
+    let line
+    line bufclear
+
+    while true do
+        getchar let c
+        if c '\n' = then true return end
+        if c '\0' = then line buflen 0 > return end
+        line c bufpush
+    end
+
+    false
+end
+
+func colour_name bool : string in
+    if then "white" else "black" end
+end
+
+func repl : in
+    var position Position
+    var moves Array
+    var line Buffer
+
+    position start_position
+    position moves legal_moves
+
+    "Enter moves like e2e4, or e7e8q to promote. Commands: moves, board, quit" puts
+    position print_position
+
+    while true do
+        position Position.white_to_move ?? let white
+        white colour_name prints "> " prints
+
+        if line read_line ! then '\n' putchar return end
+        line bufstr let input
+        input strtrim
+
+        if input "" streq? then continue end
+        if input "quit" streq? then return end
+        if input "moves" streq? then moves print_moves continue end
+        if input "board" streq? then position print_position continue end
+
+        moves input find_move let move
+        if move NULL = then
+            "Illegal move: " prints input puts
+            continue
+        end
+
+        position move play_move
+        position moves legal_moves
+        position print_position
+
+        position white ! in_check? let check
+        if moves arraylen 0 = then
+            if check then "Checkmate, " prints if white then "1-0" puts else "0-1" puts end
+            else "Stalemate, 1/2-1/2" puts end
+            return
+        end
+
+        if check then "Check" puts end
+    end
+end
+
+repl

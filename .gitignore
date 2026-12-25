@@ -1,0 +1,12 @@
+*
+!*.*
+!*/
+!Makefile
+
+*.md
+!README.md
+
+/build/
+
+.pytest_cache/
+__pycache__/
