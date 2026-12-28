@@ -1,25 +1,25 @@
 include "stdio.sbpl"
 
 ; Uppercase pieces are white, lowercase pieces are black
-define EMPTY '.'
-define START_SQUARES "RNBQKBNRPPPPPPPP................................pppppppprnbqkbnr"
+const EMPTY '.'
+const START_SQUARES "RNBQKBNRPPPPPPPP................................pppppppprnbqkbnr"
 
-define BOARD_SIZE 64
-define NO_SQUARE -1
-define NO_PROMOTION '\0'
+const BOARD_SIZE 64
+const NO_SQUARE -1
+const NO_PROMOTION '\0'
 
-define A1 0
-define E1 4
-define H1 7
-define A8 56
-define E8 60
-define H8 63
+const A1 0
+const E1 4
+const H1 7
+const A8 56
+const E8 60
+const H8 63
 
-define WHITE_KINGSIDE 1
-define WHITE_QUEENSIDE 2
-define BLACK_KINGSIDE 4
-define BLACK_QUEENSIDE 8
-define ALL_CASTLING 15
+const WHITE_KINGSIDE 1
+const WHITE_QUEENSIDE 2
+const BLACK_KINGSIDE 4
+const BLACK_QUEENSIDE 8
+const ALL_CASTLING 15
 
 struct Rank in
     a char
@@ -52,41 +52,32 @@ struct Move in
     promotion char
 end
 
-func square_at int64 int64 : int64 in
-    let file rank
+func square_at file int64 rank int64 : int64 in
     rank 8 * file +
 end
 
 func file_of int64 : int64 in 8 % end
 func rank_of int64 : int64 in 8 / end
 
-func piece_at ptr@Position int64 : char in
-    let position square
+func piece_at position ptr@Position square int64 : char in
     position ptr@char square char??
 end
 
-func put_piece ptr@Position int64 char : in
-    let position square piece
+func put_piece position ptr@Position square int64 piece char : in
     position ptr@char square piece char$$
 end
 
-func piece_kind char : char in
-    let piece
-    if piece isupper? then piece 'A' - 'a' + else piece end
+func piece_kind char : char in tolower end
+
+func colour_piece kind char white bool : char in
+    if white then kind toupper else kind end
 end
 
-func colour_piece char bool : char in
-    let kind white
-    if white then kind 'a' - 'A' + else kind end
-end
-
-func colour_is? char bool : bool in
-    let piece white
+func colour_is? piece char white bool : bool in
     if white then piece isupper? else piece islower? end
 end
 
-func start_position ptr@Position : in
-    let position
+func start_position position ptr@Position : in
     position START_SQUARES BOARD_SIZE memcpy
     position Position.white_to_move true !!
     position Position.castling ALL_CASTLING !!
@@ -94,9 +85,7 @@ func start_position ptr@Position : in
 end
 
 ; Moving from or capturing on a king or rook square loses its castling rights
-func castling_lost int64 : int64 in
-    let square
-
+func castling_lost square int64 : int64 in
     if square A1 = then WHITE_QUEENSIDE
     elif square E1 = then WHITE_KINGSIDE WHITE_QUEENSIDE |
     elif square H1 = then WHITE_KINGSIDE
@@ -106,8 +95,7 @@ func castling_lost int64 : int64 in
     else 0 end
 end
 
-func play_move ptr@Position ptr@Move : in
-    let position move
+func play_move position ptr@Position move ptr@Move : in
     move Move.from ?? move Move.to ?? let from to
     move Move.promotion ?? let promotion
 
@@ -121,7 +109,7 @@ func play_move ptr@Position ptr@Move : in
             position to file_of from rank_of square_at EMPTY put_piece
         end
 
-        if to from - absi64 16 = then
+        if to from - abs 16 = then
             from to + 2 / let en_passant
         end
     end
@@ -130,7 +118,7 @@ func play_move ptr@Position ptr@Move : in
         promotion white colour_piece let piece
     end
 
-    if kind 'k' = to from - absi64 2 = && then
+    if kind 'k' = to from - abs 2 = && then
         if to from > then to 1 + to 1 - else to 2 - to 1 + end let rook_from rook_to
 
         position rook_to position rook_from piece_at put_piece

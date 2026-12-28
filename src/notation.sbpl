@@ -1,7 +1,8 @@
 include "moves.sbpl"
 
-define MOVE_TEXT_SIZE 6
-define UNKNOWN -1
+const MOVE_TEXT_SIZE 6
+const SAN_TEXT_SIZE 16
+const UNKNOWN -1
 
 struct San in
     kind char
@@ -13,15 +14,13 @@ struct San in
     castles bool
 end
 
-func write_square string int64 : in
-    let text square
+func write_square text string square int64 : in
     text 0 'a' square file_of + char$$
     text 1 '1' square rank_of + char$$
 end
 
 ; The missing promotion doubles as the terminator
-func write_move string ptr@Move : in
-    let text move
+func write_move text string move ptr@Move : in
     text move Move.from ?? write_square
     text 2 + move Move.to ?? write_square
     text 4 move Move.promotion ?? char$$
@@ -33,8 +32,8 @@ func board_index char char : int64 in
     if index 0 >= index 7 <= && then index else UNKNOWN end
 end
 
-func parse_san string bool ptr@San : bool in
-    let text white san
+; The text is lowercase, so the caller decides whether a leading b is a bishop or a file
+func parse_san text string bishop bool white bool san ptr@San : bool in
     san San.kind 'p' !!
     san San.file UNKNOWN !!
     san San.rank UNKNOWN !!
@@ -50,8 +49,8 @@ func parse_san string bool ptr@San : bool in
 
     if n 2 < then false return end
 
-    text "O-O" strprefix? n 3 = && let kingside
-    text "O-O-O" strprefix? n 5 = && let queenside
+    text "o-o" strprefix? n 3 = && let kingside
+    text "o-o-o" strprefix? n 5 = && let queenside
 
     if kingside queenside || then
         san San.kind 'k' !!
@@ -63,12 +62,12 @@ func parse_san string bool ptr@San : bool in
     0 let i
     text n 1 - char?? let last
 
-    if "KQRBN" text ?? strcontains? then
-        san San.kind text ?? piece_kind !!
+    if "kqrn" text ?? strcontains? bishop || then
+        san San.kind text ?? !!
         1 let i
 
-    elif "QRBN" last strcontains? then
-        san San.promotion last piece_kind !!
+    elif "qrbn" last strcontains? then
+        san San.promotion last !!
         n 1 - let n
         if text n 1 - char?? '=' = then n 1 - let n end
     end
@@ -100,11 +99,13 @@ func parse_san string bool ptr@San : bool in
         if rank UNKNOWN != then i 1 + let i end
     end
 
-    i n =
+    if i n != then false return end
+
+    ; A pawn names its file exactly when it captures, so bb5 is a bishop move
+    san San.kind ?? 'p' != san San.file ?? UNKNOWN != san San.captures ?? = ||
 end
 
-func san_matches? ptr@Position ptr@Move ptr@San : bool in
-    let position move san
+func san_matches? position ptr@Position move ptr@Move san ptr@San : bool in
     move Move.from ?? move Move.to ?? let from to
     position from piece_at piece_kind let kind
 
@@ -118,28 +119,44 @@ func san_matches? ptr@Position ptr@Move ptr@San : bool in
     ; A pawn changes file only when capturing, which covers en passant
     kind 'p' = from file_of to file_of != && let pawn_captures
     position to EMPTY holds? ! pawn_captures || let captures
-    kind 'k' = to from - absi64 2 = && let castles
+    kind 'k' = to from - abs 2 = && let castles
 
     captures san San.captures ?? = castles san San.castles ?? = &&
 end
 
-; Fails unless exactly one legal move matches
-func san_to_coordinate ptr@Position ptr@Array string string : bool in
-    let position moves text coordinate
+; Returns the number of legal moves that match, writing the last one
+func match_san position ptr@Position moves ptr@Array@Move text string bishop bool coordinate string : int64 in
     var san San
-    if text position Position.white_to_move ?? san parse_san ! then false return end
+    if text bishop position Position.white_to_move ?? san parse_san ! then 0 return end
 
     0 let matches
-    0 let i
-    while i moves arraylen < do
-        moves i array& ptr@Move let move
+    for 0 moves Array.len i do
+        moves i Array.& let move
 
         if position move san san_matches? then
             coordinate move write_move
             matches 1 + let matches
         end
+    end
 
-        i 1 + let i
+    matches
+end
+
+; Fails unless exactly one legal move matches
+func san_to_coordinate position ptr@Position moves ptr@Array@Move text string coordinate string : bool in
+    declare lowered char SAN_TEXT_SIZE
+    if lowered text SAN_TEXT_SIZE try_strcpy ! then false return end
+    lowered strlower
+
+    text ?? 'B' = let bishop
+    position moves lowered bishop coordinate match_san let matches
+
+    ; Case only decides between the two readings of b when both are legal.
+    ; A lowercase b1c3 is a coordinate move, not a bishop on the first rank.
+    if matches 0 = lowered ?? 'b' = && then
+        if bishop lowered 1 char?? isdigit? ! || then
+            position moves lowered bishop ! coordinate match_san let matches
+        end
     end
 
     matches 1 =

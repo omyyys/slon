@@ -18,8 +18,7 @@ define ROOK_DIRECTIONS 0 4
 define BISHOP_DIRECTIONS 4 8
 define ALL_DIRECTIONS 0 8
 
-func offset_square int64 int64 int64 : int64 in
-    let square file_step rank_step
+func offset_square square int64 file_step int64 rank_step int64 : int64 in
     square file_of file_step + let file
     square rank_of rank_step + let rank
 
@@ -27,13 +26,11 @@ func offset_square int64 int64 int64 : int64 in
     file rank square_at
 end
 
-func step_square int64 ptr@int64 int64 : int64 in
-    let square steps i
+func step_square square int64 steps ptr@int64 i int64 : int64 in
     square steps i 2 * int64?? steps i 2 * 1 + int64?? offset_square
 end
 
-func holds? ptr@Position int64 char : bool in
-    let position square piece
+func holds? position ptr@Position square int64 piece char : bool in
     if square NO_SQUARE = then false return end
     position square piece_at piece =
 end
@@ -42,23 +39,18 @@ func forward bool : int64 in
     if then 1 else -1 end
 end
 
-func attacked? ptr@Position int64 bool : bool in
-    let position square by_white
-
-    by_white forward negi64 let backward
+func attacked? position ptr@Position square int64 by_white bool : bool in
+    by_white forward neg let backward
     'p' by_white colour_piece let pawn
     if position square -1 backward offset_square pawn holds? then true return end
     if position square 1 backward offset_square pawn holds? then true return end
 
     'n' by_white colour_piece let knight
-    0 let i
-    while i 8 < do
+    for 0 8 i do
         if position square KNIGHT_STEPS i step_square knight holds? then true return end
-        i 1 + let i
     end
 
-    0 let i
-    while i 8 < do
+    for 0 8 i do
         if i 4 < then 'r' else 'b' end let slider
         square QUEEN_STEPS i step_square let from
         true let adjacent
@@ -76,41 +68,32 @@ func attacked? ptr@Position int64 bool : bool in
             from QUEEN_STEPS i step_square let from
             false let adjacent
         end
-
-        i 1 + let i
     end
 
     false
 end
 
-func in_check? ptr@Position bool : bool in
-    let position white
+func in_check? position ptr@Position white bool : bool in
     'k' white colour_piece let king
 
-    0 let square
-    while square BOARD_SIZE < do
+    for 0 BOARD_SIZE square do
         if position square piece_at king = then
             position square white ! attacked? return
         end
-
-        square 1 + let square
     end
 
     false
 end
 
-func add_move ptr@Array int64 int64 char : in
-    let moves from to promotion
+func add_move moves ptr@Array@Move from int64 to int64 promotion char : in
     var move Move
     move Move.from from !!
     move Move.to to !!
     move Move.promotion promotion !!
-    moves move arraypush
+    moves move 1 Array.append
 end
 
-func add_pawn_move ptr@Array int64 int64 : in
-    let moves from to
-
+func add_pawn_move moves ptr@Array@Move from int64 to int64 : in
     if to rank_of 0 = to rank_of 7 = || then
         moves from to 'q' add_move
         moves from to 'r' add_move
@@ -121,8 +104,7 @@ func add_pawn_move ptr@Array int64 int64 : in
     end
 end
 
-func pawn_moves ptr@Position ptr@Array int64 : in
-    let position moves from
+func pawn_moves position ptr@Position moves ptr@Array@Move from int64 : in
     position Position.white_to_move ?? let white
     white forward let ahead
     if white then 1 else 6 end let start_rank
@@ -137,8 +119,7 @@ func pawn_moves ptr@Position ptr@Array int64 : in
         end
     end
 
-    -1 let side
-    while side 1 <= do
+    for [ -1 1 ] side do
         from side ahead offset_square let to
 
         if to NO_SQUARE != then
@@ -147,16 +128,13 @@ func pawn_moves ptr@Position ptr@Array int64 : in
                 moves from to add_pawn_move
             end
         end
-
-        side 2 + let side
     end
 end
 
-func step_moves ptr@Position ptr@Array int64 ptr@int64 int64 int64 bool : in
-    let position moves from steps i last slides
+func step_moves position ptr@Position moves ptr@Array@Move from int64 steps ptr@int64 first int64 last int64 slides bool : in
     position Position.white_to_move ?? let white
 
-    while i last < do
+    for first last i do
         from steps i step_square let to
 
         while to NO_SQUARE != do
@@ -166,14 +144,11 @@ func step_moves ptr@Position ptr@Array int64 ptr@int64 int64 int64 bool : in
 
             to steps i step_square let to
         end
-
-        i 1 + let i
     end
 end
 
 ; Whether the king lands in check is left to legal_moves
-func castling_moves ptr@Position ptr@Array int64 : in
-    let position moves king
+func castling_moves position ptr@Position moves ptr@Array@Move king int64 : in
     position Position.white_to_move ?? let white
     position Position.castling ?? let rights
 
@@ -198,8 +173,7 @@ func castling_moves ptr@Position ptr@Array int64 : in
     end
 end
 
-func piece_moves ptr@Position ptr@Array int64 : in
-    let position moves from
+func piece_moves position ptr@Position moves ptr@Array@Move from int64 : in
     position from piece_at piece_kind let kind
 
     if kind 'p' = then
@@ -223,34 +197,26 @@ func piece_moves ptr@Position ptr@Array int64 : in
     end
 end
 
-func legal_moves ptr@Position ptr@Array : in
-    let position moves
+func legal_moves position ptr@Position moves ptr@Array@Move : in
     position Position.white_to_move ?? let white
-    moves sizeof@Move arrayinit
+    moves Array.clear
 
-    var candidates Array
-    candidates sizeof@Move arrayinit
+    var candidates Array@Move
 
-    0 let square
-    while square BOARD_SIZE < do
+    for 0 BOARD_SIZE square do
         if position square piece_at white colour_is? then
             position candidates square piece_moves
         end
-
-        square 1 + let square
     end
 
     var next Position
 
-    0 let i
-    while i candidates arraylen < do
-        candidates i array& ptr@Move let move
+    for 0 candidates Array.len i do
+        candidates i Array.& let move
         next position sizeof@Position memcpy
         next move play_move
-        if next white in_check? ! then moves move arraypush end
-
-        i 1 + let i
+        if next white in_check? ! then moves move 1 Array.append end
     end
 
-    candidates arrayfree
+    candidates Array.free
 end

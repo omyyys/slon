@@ -1,18 +1,14 @@
 include "notation.sbpl"
 
-func print_position ptr@Position : in
-    let position
-
+func print_position position ptr@Position : in
     '\n' putchar
     7 let rank
     while rank 0 >= do
         rank 1 + printi64 ' ' putchar
 
-        0 let file
-        while file 8 < do
+        for 0 8 file do
             ' ' putchar
             position file rank square_at piece_at putchar
-            file 1 + let file
         end
 
         '\n' putchar
@@ -22,45 +18,38 @@ func print_position ptr@Position : in
     "\n   a b c d e f g h\n" puts
 end
 
-func print_moves ptr@Array : in
-    let moves
+func print_moves moves ptr@Array@Move : in
     declare text char MOVE_TEXT_SIZE
 
-    0 let i
-    while i moves arraylen < do
-        text moves i array& ptr@Move write_move
+    for 0 moves Array.len i do
+        text moves i Array.& write_move
         text prints ' ' putchar
-        i 1 + let i
     end
 
     '\n' putchar
 end
 
-func find_move ptr@Array string : ptr@Move in
-    let moves input
+func find_move moves ptr@Array@Move input string : ptr@Move in
     declare text char MOVE_TEXT_SIZE
 
-    0 let i
-    while i moves arraylen < do
-        moves i array& ptr@Move let move
+    for 0 moves Array.len i do
+        moves i Array.& let move
         text move write_move
         if text input streq? then move return end
-        i 1 + let i
     end
 
     NULL ptr@Move
 end
 
 ; fgets cannot tell an empty line from the end of input
-func read_line ptr@Buffer : bool in
-    let line
-    line bufclear
+func read_line line ptr@Buffer : bool in
+    line Buffer.clear
 
     while true do
         getchar let c
         if c '\n' = then true return end
-        if c '\0' = then line buflen 0 > return end
-        line c bufpush
+        if c '\0' = then line Buffer.len 0 > return end
+        line c Buffer.push
     end
 
     false
@@ -72,7 +61,7 @@ end
 
 func repl : in
     var position Position
-    var moves Array
+    var moves Array@Move
     var line Buffer
     declare coordinate char MOVE_TEXT_SIZE
 
@@ -87,7 +76,7 @@ func repl : in
         white colour_name prints "> " prints
 
         if line read_line ! then '\n' putchar return end
-        line bufstr let input
+        line Buffer.str let input
         input strtrim
 
         if input "" streq? then continue end
@@ -112,7 +101,7 @@ func repl : in
         position print_position
 
         position white ! in_check? let check
-        if moves arraylen 0 = then
+        if moves Array.len 0 = then
             if check then "Checkmate, " prints if white then "1-0" puts else "0-1" puts end
             else "Stalemate, 1/2-1/2" puts end
             return
