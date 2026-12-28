@@ -20,7 +20,7 @@ end
 
 func check_perft fen string depth int64 expected int64 : in
     var position Position
-    position fen read_fen
+    position fen read_fen assert
     position depth perft let nodes
 
     fen prints " depth " prints depth printi64 ": " prints nodes puti64
@@ -39,7 +39,7 @@ end
 
 func check_material fen string expected bool : in
     var position Position
-    position fen read_fen
+    position fen read_fen assert
     position insufficient_material? expected = fen assert_msg
 end
 
@@ -56,7 +56,7 @@ var game Game
 game Game.start
 game Game.position "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" let position fen
 var loaded Position
-loaded fen read_fen
+loaded fen read_fen assert
 position loaded same_position? assert
 game "none" check_result
 
@@ -67,7 +67,7 @@ game Game.start
 game "e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#" Game.play_line
 game "Checkmate, 1-0" check_result
 
-game "7k/8/5KQ1/8/8/8/8/8 w - -" Game.load
+game "7k/8/5KQ1/8/8/8/8/8 w - -" Game.load assert
 game "Qf7" Game.play_line
 game "Stalemate, 1/2-1/2" check_result
 
@@ -82,7 +82,7 @@ game "Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8" Game.play_line
 game "Fivefold repetition, 1/2-1/2" check_result
 
 ; Losing castling rights makes a different position
-game "4k3/8/8/8/8/8/8/4K2R w K -" Game.load
+game "4k3/8/8/8/8/8/8/4K2R w K -" Game.load assert
 game "Rg1 Kd8 Rh1 Ke8 Rg1 Kd8 Rh1 Ke8" Game.play_line
 game Game.repetitions 2 = assert
 
@@ -96,7 +96,7 @@ game "exd6" Game.play_line
 game Game.position 35 piece_at EMPTY = assert
 
 ; The capture would uncover the rook on h5
-game "7k/3p4/8/K3P2r/8/8/8/8 b - -" Game.load
+game "7k/3p4/8/K3P2r/8/8/8/8 b - -" Game.load assert
 game "d5" Game.play_line
 game Game.position Position.en_passant ?? NO_SQUARE = assert
 
@@ -109,7 +109,7 @@ game Game.position Position.quiet_plies ?? 2 = assert
 game "Nxd5" Game.play_line
 game Game.position Position.quiet_plies ?? 0 = assert
 
-game "4k3/8/8/8/8/8/8/R3K3 w - -" Game.load
+game "4k3/8/8/8/8/8/8/R3K3 w - -" Game.load assert
 game Game.position Position.quiet_plies 98 !!
 game "Kd2" Game.play_line
 game Game.draw_claimable? ! assert
@@ -121,7 +121,7 @@ game "Kd3" Game.play_line
 game "Seventy-five move rule, 1/2-1/2" check_result
 
 ; Checkmate on the last quiet move still wins
-game "7k/8/6K1/8/8/8/8/R7 w - -" Game.load
+game "7k/8/6K1/8/8/8/8/R7 w - -" Game.load assert
 game Game.position Position.quiet_plies 149 !!
 game "Ra8#" Game.play_line
 game "Checkmate, 1-0" check_result

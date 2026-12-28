@@ -1,0 +1,211 @@
+include "search.sbpl"
+include "notation.sbpl"
+include "fen.sbpl"
+include "input.sbpl"
+
+const MOVES_LEFT 30
+const REPLY_MILLISECONDS 30
+
+private var game Game
+private var search Search
+private var quitting bool
+
+private var line Buffer
+
+; Whether the line holds a command that arrived during a search and still has to run
+private var postponed bool
+
+; Reads one command and returns whether it ends the search
+func read_interruption : bool in
+    if line read_line ! then
+        quitting true !!
+        true return
+    end
+
+    line Buffer.str let command
+    command strtrim
+
+    if command "" streq? then false return end
+    if command "isready" streq? then "readyok" puts false return end
+    if command "stop" streq? then true return end
+    if command "quit" streq? then quitting true !! true return end
+
+    ; Only an unlimited search has to end for the next command to run
+    postponed true !!
+    search Search.limits Limits.none?
+end
+
+func interrupted? : bool in
+    while postponed ?? ! do
+        if input_waiting? ! then break end
+        if read_interruption then true return end
+    end
+
+    false
+end
+
+func print_score score int64 : in
+    MATE_SCORE score abs - let plies
+
+    if plies LONGEST_MATE > then
+        "cp " prints score printi64
+    else
+        plies 1 + 2 / let moves
+        "mate " prints if score 0 > then moves else moves neg end printi64
+    end
+end
+
+func print_progress search ptr@Search : in
+    declare text char MOVE_TEXT_SIZE
+    text search Search.best write_move
+    search Search.nodes ?? search Search.elapsed let nodes elapsed
+
+    "info depth " prints search Search.depth ?? printi64
+    " score " prints search Search.score ?? print_score
+    " nodes " prints nodes printi64
+    " nps " prints nodes 1000 * if elapsed 0 = then 1 else elapsed end / printi64
+    " time " prints elapsed printi64
+    " pv " prints text puts
+end
+
+; Spends an even share of the clock and most of the increment, but never the last moments
+func time_for_move remaining int64 increment int64 moves_left int64 : int64 in
+    if moves_left 0 <= then MOVES_LEFT let moves_left end
+
+    remaining moves_left / increment 3 * 4 / + let share
+    remaining REPLY_MILLISECONDS - let most
+
+    if share most > then most let share end
+    if share 1 < then 1 else share end
+end
+
+; Whatever sets no limit, such as "go infinite", searches until it is told to stop
+func read_go limits ptr@Limits white bool text string : in
+    if white then "wtime" "winc" else "btime" "binc" end let time_name increment_name
+    0 0 0 let remaining increment moves_left
+    false let clock
+    limits Limits.clear
+
+    while true do
+        text next_word let name text
+        if name "" streq? then break end
+
+        if name time_name streq? then
+            text next_word let value text
+            value try_stoi let remaining clock
+
+        elif name increment_name streq? then
+            text next_word let value text
+            value try_stoi drop let increment
+
+        elif name "movestogo" streq? then
+            text next_word let value text
+            value try_stoi drop let moves_left
+
+        elif name "movetime" streq? then
+            text next_word let value text
+            limits Limits.milliseconds value try_stoi drop !!
+
+        elif name "depth" streq? then
+            text next_word let value text
+            limits Limits.depth value try_stoi drop !!
+
+        elif name "nodes" streq? then
+            text next_word let value text
+            limits Limits.nodes value try_stoi drop !!
+        end
+    end
+
+    if clock then
+        limits Limits.milliseconds remaining increment moves_left time_for_move !!
+    end
+end
+
+func go text string : in
+    search Search.limits let limits
+    limits game Game.position Position.white_to_move ?? text read_go
+
+    if game Game.moves Array.len 0 = then
+        "info depth 0 score " prints if game Game.in_check? then "mate 0" else "cp 0" end puts
+        "bestmove 0000" puts
+        return
+    end
+
+    search game Search.run
+
+    ; An unlimited search may only answer once it is told to
+    if limits Limits.none? search Search.stopped ?? ! && then
+        while read_interruption ! do end
+    end
+
+    declare best char MOVE_TEXT_SIZE
+    best search Search.best write_move
+    "bestmove " prints best puts
+end
+
+func play_moves text string : in
+    while true do
+        text next_word let word text
+        if word "" streq? then return end
+
+        game Game.moves word find_move let move
+        if move NULL = then
+            "info string illegal move: " prints word puts
+            return
+        end
+
+        game move Game.play
+    end
+end
+
+; Reads "startpos" or "fen" with a position, then optionally "moves" and the moves played since
+func set_position text string : in
+    text " moves" strstr let moves
+    if moves NULL = then "" else moves '\0' !! moves 6 + end let played
+
+    text next_word let kind fen
+
+    if kind "startpos" streq? then
+        game Game.start
+    elif kind "fen" streq? then
+        if game fen Game.load ! then
+            "info string invalid position: " prints fen puts
+            return
+        end
+    else
+        "info string expected startpos or fen" puts
+        return
+    end
+
+    played play_moves
+end
+
+func introduce : in
+    "id name slon" puts
+    "id author omyyys" puts
+    "uciok" puts
+end
+
+func uci : in
+    game Game.start
+    search Search.interrupt Interrupt.interrupted? !!
+    search Search.report Report.print_progress !!
+
+    while quitting ?? ! do
+        if postponed ?? ! then
+            if line read_line ! then return end
+        end
+
+        postponed false !!
+        line Buffer.str next_word let command rest
+
+        if command "uci" streq? then introduce
+        elif command "isready" streq? then "readyok" puts
+        elif command "ucinewgame" streq? then clear_table
+        elif command "position" streq? then rest set_position
+        elif command "go" streq? then rest go
+        elif command "quit" streq? then return end
+    end
+end
+
+uci

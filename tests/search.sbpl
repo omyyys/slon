@@ -114,7 +114,7 @@ end
 
 func check_best fen string depth int64 expected string : in
     declare text char MOVE_TEXT_SIZE
-    game fen Game.load
+    game fen Game.load assert
     search game depth run_depth
     text search Search.best write_move
 
@@ -123,7 +123,7 @@ func check_best fen string depth int64 expected string : in
 end
 
 func check_pruning fen string depth int64 : in
-    game fen Game.load
+    game fen Game.load assert
     search game depth run_depth
 
     var plain Search
@@ -136,13 +136,13 @@ end
 func check_settle fen string : in
     var plain Search
     plain Search.root_length 1 !!
-    game fen Game.load
+    game fen Game.load assert
     plain game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle let score
     plain game Game.position full_settle score = fen assert_msg
 end
 
 func check_score fen string expected int64 : in
-    game fen Game.load
+    game fen Game.load assert
     search game 1 run_depth
     search Search.score ?? expected = fen assert_msg
 end
@@ -153,7 +153,7 @@ end
 "4k3/8/8/2pPp3/1B6/8/4r3/4K3 w - c6" check_settle
 
 ; En passant wins the pawn even though its target square is empty
-game "4k3/8/8/2pP4/8/8/8/4K3 w - c6" Game.load
+game "4k3/8/8/2pP4/8/8/8/4K3 w - c6" Game.load assert
 search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle 110 = assert
 
 for [
@@ -162,7 +162,7 @@ for [
     "r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ -"
     "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -"
 ] fen do
-    game fen Game.load
+    game fen Game.load assert
     game Game.position 2 check_captures let count
     fen prints ": " prints count printi64 " captures" puts
 end
@@ -211,7 +211,7 @@ end
 
 func fen_key fen string : uint64 in
     var position Position
-    position fen read_fen
+    position fen read_fen assert
     position position_key
 end
 
@@ -221,7 +221,7 @@ end
 original "r3k2r/8/8/8/8/8/8/R3K2R b KQkq -" fen_key != assert
 original "r3k2r/8/8/8/8/8/8/R3K2R w KQk -" fen_key != assert
 original "r3k2r/8/8/8/8/8/8/R3K1R1 w KQkq -" fen_key != assert
-original "R3k2r/8/8/8/8/8/8/r3K2R w KQkq -" fen_key != assert
+"4k3/8/8/p7/8/8/8/4K3 w - -" fen_key "4k3/8/8/P7/8/8/8/4K3 w - -" fen_key != assert
 "4k3/8/8/2pP4/8/8/8/4K3 w - c6" fen_key "4k3/8/8/2pP4/8/8/8/4K3 w - -" fen_key != assert
 
 ; The table keeps the deeper of two results for one position
@@ -236,7 +236,7 @@ original find_entry Entry.score ?? int64 40 = assert
 
 ; A mate in two that comes from the table is still three plies away, and one ply away after two moves
 "7k/8/8/8/8/8/R7/1R4K1 w - -" let ladder
-game ladder Game.load
+game ladder Game.load assert
 search game 5 run_depth
 search Search.score ?? MATE_SCORE 3 - = assert
 search game Search.run
@@ -248,7 +248,7 @@ search Search.score ?? MATE_SCORE 1 - = assert
 
 ; Stopping at any point leaves a legal move and restores the line
 func check_node_limit fen string nodes int64 : in
-    game fen Game.load
+    game fen Game.load assert
     search Search.limits Limits.clear
     search Search.limits Limits.nodes nodes !!
     search game Search.run

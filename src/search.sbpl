@@ -14,14 +14,23 @@ const INFINITE_SCORE 1000000
 
 const MAX_DEPTH 64
 
-; Reading the clock takes a system call, so it only happens once in this many nodes
-const NODES_PER_CLOCK_CHECK 256
+; Looking at the clock or the input takes a system call, so it only happens once in this many nodes
+const NODES_PER_CHECK 256
+
+; Returns whether to stop searching
+functype Interrupt : bool end
+
+; Runs after every depth that was searched completely
+functype Report ptr@Search : end
 
 ; Set the limits before a search and read the best move, score, depth and nodes after it.
 ; The depth is the last one that was searched completely.
+; The interrupt and the report may be NULL.
 ; The line holds the game so far, followed by the positions leading to the one being searched.
 struct Search in
     limits Limits
+    interrupt ptr@Interrupt
+    report ptr@Report
     best Move
     score int64
     depth int64
@@ -42,8 +51,14 @@ func Search.limit_reached? search ptr@Search : bool in
     search Search.limits Limits.milliseconds ?? let time_limit
 
     if node_limit 0 != nodes node_limit >= && then true return end
-    if time_limit 0 = nodes NODES_PER_CLOCK_CHECK % 0 != || then false return end
-    search Search.elapsed time_limit >=
+    if nodes NODES_PER_CHECK % 0 != then false return end
+
+    search Search.interrupt ?? let interrupt
+    if interrupt NULL != then
+        if interrupt () then true return end
+    end
+
+    time_limit 0 != search Search.elapsed time_limit >= &&
 end
 
 ; Counts a node, or returns false once the search has to stop.
@@ -261,7 +276,11 @@ func Search.run search ptr@Search game ptr@Game : in
 
     for 1 last_depth 1 + depth do
         search position moves depth Search.deepen
-        if search Search.stopped ?? search Search.mate_found? || then break end
+        if search Search.stopped ?? then break end
+
+        search Search.report ?? let report
+        if report NULL != then search report () end
+        if search Search.mate_found? then break end
     end
 
     moves Array.free

@@ -1,0 +1,132 @@
+include "game.sbpl"
+include "notation.sbpl"
+
+private func skip_spaces fen string : string in
+    while fen ?? ' ' = do fen 1 + let fen end
+    fen
+end
+
+private func castling_right char : int64 in
+    let right
+    if right 'K' = then WHITE_KINGSIDE
+    elif right 'Q' = then WHITE_QUEENSIDE
+    elif right 'k' = then BLACK_KINGSIDE
+    elif right 'q' = then BLACK_QUEENSIDE
+    else 0 end
+end
+
+private func has_piece? position ptr@Position square int64 kind char white bool : bool in
+    position kind white pieces square has_square?
+end
+
+; Returns the text after the pieces, or NULL if they do not fill the board exactly
+private func read_pieces position ptr@Position fen string : string in
+    0 7 let file rank
+
+    while fen ?? ' ' != fen ?? '\0' != && do
+        fen ?? let c
+
+        if c '/' = then
+            if file 8 != rank 0 = || then NULL string return end
+            0 rank 1 - let file rank
+        elif c '1' >= c '8' <= && then
+            file c '0' - int64 + let file
+        else
+            if PIECE_KINDS c tolower strcontains? ! file 7 > || then NULL string return end
+            position file rank square_at c tolower c isupper? place_piece
+            file 1 + let file
+        end
+
+        if file 8 > then NULL string return end
+        fen 1 + let fen
+    end
+
+    if file 8 = rank 0 = && then fen else NULL string end
+end
+
+; Castling needs the king and the rook on their first squares
+private func drop_impossible_castling position ptr@Position : in
+    position Position.castling ?? let castling
+
+    if position E1 'k' true has_piece? ! then castling WHITE_KINGSIDE WHITE_QUEENSIDE | ~ & let castling end
+    if position H1 'r' true has_piece? ! then castling WHITE_KINGSIDE ~ & let castling end
+    if position A1 'r' true has_piece? ! then castling WHITE_QUEENSIDE ~ & let castling end
+    if position E8 'k' false has_piece? ! then castling BLACK_KINGSIDE BLACK_QUEENSIDE | ~ & let castling end
+    if position H8 'r' false has_piece? ! then castling BLACK_KINGSIDE ~ & let castling end
+    if position A8 'r' false has_piece? ! then castling BLACK_QUEENSIDE ~ & let castling end
+
+    position Position.castling castling !!
+end
+
+; The square must be empty, with the pawn that skipped it just behind
+private func en_passant_valid? position ptr@Position file int64 rank int64 : bool in
+    position Position.white_to_move ?? let white
+    if white then 5 4 else 2 3 end let skipped_rank pawn_rank
+    if file UNKNOWN = rank skipped_rank != || then false return end
+
+    position file rank square_at occupied? !
+    position file pawn_rank square_at 'p' white ! has_piece? &&
+end
+
+private func playable? position ptr@Position : bool in
+    position 'k' true pieces position 'k' false pieces let white_king black_king
+    if white_king none? black_king none? || then false return end
+    if white_king more_than_one? black_king more_than_one? || then false return end
+    if position Position.pawns ?? RANK_1 RANK_8 | & any? then false return end
+
+    ; The side that just moved cannot have left its king in check
+    position position Position.white_to_move ?? ! in_check? !
+end
+
+; Returns false if the text does not describe a position that can be played.
+; The number of quiet plies may be left out, and the move number is ignored.
+func read_fen position ptr@Position fen string : bool in
+    position 0 sizeof@Position memset
+    position Position.en_passant NO_SQUARE !!
+
+    position fen read_pieces let fen
+    if fen NULL = then false return end
+
+    fen skip_spaces let fen
+    if fen ?? 'w' != fen ?? 'b' != && then false return end
+    position Position.white_to_move fen ?? 'w' = !!
+    fen 1 + skip_spaces let fen
+
+    while fen ?? ' ' != fen ?? '\0' != && do
+        position Position.castling position Position.castling ?? fen ?? castling_right | !!
+        fen 1 + let fen
+    end
+
+    position drop_impossible_castling
+    fen skip_spaces let fen
+
+    if fen ?? '\0' != fen ?? '-' != && then
+        fen ?? 'a' board_index fen 1 char?? '1' board_index let file rank
+        if position file rank en_passant_valid? then
+            position Position.en_passant file rank square_at !!
+        end
+    end
+
+    while fen ?? ' ' != fen ?? '\0' != && do fen 1 + let fen end
+    fen skip_spaces let fen
+
+    0 let quiet_plies
+    while fen ?? isdigit? quiet_plies FORCED_QUIET_PLIES < && do
+        quiet_plies 10 * fen ?? '0' - int64 + let quiet_plies
+        fen 1 + let fen
+    end
+
+    position Position.quiet_plies quiet_plies !!
+    position playable?
+end
+
+; Leaves the game as it was if the position is not valid
+func Game.load game ptr@Game fen string : bool in
+    var position Position
+    if position fen read_fen ! then false return end
+
+    game Game.position position sizeof@Position memcpy
+    game Game.history Array.clear
+    game Game.begin_turn
+    true
+end

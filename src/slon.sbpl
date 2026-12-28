@@ -1,6 +1,7 @@
 include "game.sbpl"
 include "notation.sbpl"
 include "search.sbpl"
+include "input.sbpl"
 
 const DEFAULT_MILLISECONDS 1000
 
@@ -31,32 +32,6 @@ func print_moves moves ptr@Array@Move : in
     end
 
     '\n' putchar
-end
-
-func find_move moves ptr@Array@Move input string : ptr@Move in
-    declare text char MOVE_TEXT_SIZE
-
-    for 0 moves Array.len i do
-        moves i Array.& let move
-        text move write_move
-        if text input streq? then move return end
-    end
-
-    NULL ptr@Move
-end
-
-; fgets cannot tell an empty line from the end of input
-func read_line line ptr@Buffer : bool in
-    line Buffer.clear
-
-    while true do
-        getchar let c
-        if c '\n' = then true return end
-        if c '\0' = then line Buffer.len 0 > return end
-        line c Buffer.push
-    end
-
-    false
 end
 
 func colour_name bool : string in

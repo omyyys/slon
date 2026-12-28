@@ -27,6 +27,18 @@ func write_move text string move ptr@Move : in
     text 5 '\0' char$$
 end
 
+func find_move moves ptr@Array@Move input string : ptr@Move in
+    declare text char MOVE_TEXT_SIZE
+
+    for 0 moves Array.len i do
+        moves i Array.& let move
+        text move write_move
+        if text input streq? then move return end
+    end
+
+    NULL ptr@Move
+end
+
 func board_index char char : int64 in
     - int64 let index
     if index 0 >= index 7 <= && then index else UNKNOWN end

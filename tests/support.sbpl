@@ -1,53 +1,6 @@
 include "../src/game.sbpl"
 include "../src/notation.sbpl"
-
-func castling_right char : int64 in
-    let right
-    if right 'K' = then WHITE_KINGSIDE
-    elif right 'Q' = then WHITE_QUEENSIDE
-    elif right 'k' = then BLACK_KINGSIDE
-    elif right 'q' = then BLACK_QUEENSIDE
-    else 0 end
-end
-
-; Reads the first four fields of a FEN: pieces, side to move, castling and en passant
-func read_fen position ptr@Position fen string : in
-    position 0 sizeof@Position memset
-
-    0 7 let file rank
-    while fen ?? ' ' != do
-        fen ?? let c
-
-        if c '/' = then
-            0 rank 1 - let file rank
-        elif c isdigit? then
-            file c '0' - int64 + let file
-        else
-            position file rank square_at c tolower c isupper? place_piece
-            file 1 + let file
-        end
-
-        fen 1 + let fen
-    end
-
-    position Position.white_to_move fen 1 char?? 'w' = !!
-    fen 3 + let fen
-
-    while fen ?? ' ' != do
-        position Position.castling position Position.castling ?? fen ?? castling_right | !!
-        fen 1 + let fen
-    end
-
-    fen 1 + let fen
-    position Position.en_passant
-    if fen ?? '-' = then NO_SQUARE else fen ?? 'a' board_index fen 1 char?? '1' board_index square_at end !!
-end
-
-func Game.load game ptr@Game fen string : in
-    game Game.history Array.clear
-    game Game.position fen read_fen
-    game Game.begin_turn
-end
+include "../src/fen.sbpl"
 
 ; Plays moves separated by single spaces, in standard or coordinate notation
 func Game.play_line game ptr@Game line string : in

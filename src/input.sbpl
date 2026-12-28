@@ -1,0 +1,46 @@
+include "buffer.sbpl"
+
+struct PollFd in
+    fd int32
+    events int16
+    revents int16
+end
+
+private const POLL_IN 1
+
+; Also true at the end of the input, which can be read without waiting
+func input_waiting? : bool in
+    var input PollFd
+    input PollFd.fd STDIN int32 !!
+    input PollFd.events POLL_IN int16 !!
+    input 1 0 sys_poll 0 >
+end
+
+; fgets cannot tell an empty line from the end of input
+func read_line line ptr@Buffer : bool in
+    line Buffer.clear
+
+    while true do
+        getchar let c
+        if c '\n' = then true return end
+        if c '\0' = then line Buffer.len 0 > return end
+        line c Buffer.push
+    end
+
+    false
+end
+
+; Ends the first word in place and returns it with the text after it. Both are empty when no words are left.
+func next_word text string : string string in
+    while text ?? isspace? do text 1 + let text end
+    text let word
+
+    while text ?? '\0' != text ?? isspace? ! && do text 1 + let text end
+
+    if text ?? '\0' != then
+        text '\0' !!
+        text 1 + let text
+    end
+
+    word text
+end
