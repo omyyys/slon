@@ -33,9 +33,50 @@ func Search.drawn? search ptr@Search position ptr@Position : bool in
     search position Search.repeated?
 end
 
+; Follows captures and promotions until none are left, so that no exchange is judged halfway.
+; A side may stop at any point and keep the current score, unless it has to answer a check.
+func Search.settle search ptr@Search position ptr@Position alpha int64 beta int64 : int64 in
+    search Search.nodes search Search.nodes ?? 1 + !!
+
+    position position Position.white_to_move ?? in_check? let check
+    var moves Array@Move
+
+    if check then
+        position moves legal_moves
+        if moves Array.len 0 = then MATE_SCORE neg return end
+    end
+
+    if search position Search.drawn? then moves Array.free DRAW_SCORE return end
+
+    if check then INFINITE_SCORE neg else position evaluate end let best
+    if best beta >= then moves Array.free best return end
+    if best alpha > then best let alpha end
+
+    if check ! then position moves legal_moves end
+    position moves order_moves let count
+    if check then moves Array.len let count end
+
+    var next Position
+
+    for 0 count i do
+        next position sizeof@Position memcpy
+        next moves i Array.& play_move
+        search next beta neg alpha neg Search.settle neg let score
+
+        if score best > then score let best end
+        if score alpha > then score let alpha end
+        if alpha beta >= then break end
+    end
+
+    moves Array.free
+    best
+end
+
 ; Negamax with alpha-beta pruning. The score is from the view of the side to move,
 ; and only exact when it lies between alpha and beta.
 func Search.visit search ptr@Search position ptr@Position depth int64 alpha int64 beta int64 : int64 in
+    if depth 0 = then search position alpha beta Search.settle return end
+
     search Search.nodes search Search.nodes ?? 1 + !!
 
     var moves Array@Move
@@ -47,9 +88,8 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     end
 
     if search position Search.drawn? then moves Array.free DRAW_SCORE return end
-    if depth 0 = then moves Array.free position evaluate return end
 
-    position moves order_moves
+    position moves order_moves drop
     search Search.line position 1 Array.append
 
     var next Position
@@ -84,7 +124,7 @@ func Search.run search ptr@Search game ptr@Game depth int64 : in
 
     var moves Array@Move
     moves game Game.moves Array.items Array.append
-    position moves order_moves
+    position moves order_moves drop
 
     var next Position
 

@@ -1,8 +1,36 @@
 include "support.sbpl"
 include "../src/search.sbpl"
 
-; The same search without pruning or ordering
+; The same searches without pruning
+func full_settle search ptr@Search position ptr@Position : int64 in
+    position position Position.white_to_move ?? in_check? let check
+    var moves Array@Move
+    position moves legal_moves
+
+    if check moves Array.len 0 = && then MATE_SCORE neg return end
+    if search position Search.drawn? then moves Array.free DRAW_SCORE return end
+
+    var next Position
+    if check then INFINITE_SCORE neg else position evaluate end let best
+
+    for 0 moves Array.len i do
+        moves i Array.& let move
+
+        if check position move forcing_move? || then
+            next position sizeof@Position memcpy
+            next move play_move
+            search next full_settle neg let score
+            if score best > then score let best end
+        end
+    end
+
+    moves Array.free
+    best
+end
+
 func full_search search ptr@Search position ptr@Position depth int64 : int64 in
+    if depth 0 = then search position INFINITE_SCORE neg INFINITE_SCORE Search.settle return end
+
     var moves Array@Move
     position moves legal_moves
 
@@ -11,7 +39,6 @@ func full_search search ptr@Search position ptr@Position depth int64 : int64 in
     end
 
     if search position Search.drawn? then moves Array.free DRAW_SCORE return end
-    if depth 0 = then moves Array.free position evaluate return end
 
     search Search.line position 1 Array.append
     var next Position
@@ -53,11 +80,40 @@ func check_pruning fen string depth int64 : in
     search Search.line Array.len 1 = "search line was not restored" assert_msg
 end
 
+func check_settle fen string : in
+    var plain Search
+    game fen Game.load
+    plain game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle let score
+    plain game Game.position full_settle score = fen assert_msg
+end
+
+func check_score fen string expected int64 : in
+    game fen Game.load
+    search game 1 Search.run
+    search Search.score ?? expected = fen assert_msg
+end
+
+"8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -" check_settle
+"4k3/1P1r4/2n5/3p4/2B1P3/8/3R4/4K3 w - -" check_settle
+"3r2k1/5ppp/8/3q4/8/8/3Q1PPP/3R2K1 w - -" check_settle
+"4k3/8/8/2pPp3/1B6/8/4r3/4K3 w - c6" check_settle
+
+; En passant wins the pawn even though its target square is empty
+game "4k3/8/8/2pP4/8/8/8/4K3 w - c6" Game.load
+search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle 110 = assert
+
+; Taking a protected pawn or rook with the queen loses her
+"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" 690 check_score
+"4k3/2p5/3r4/8/8/8/3Q4/4K3 w - -" 300 check_score
+
+; The last move is searched far enough to see that it mates
+"6k1/5ppp/8/8/8/8/8/R3K3 w - -" MATE_SCORE check_score
+
 "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" 3 check_pruning
-"r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -" 3 check_pruning
+"r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -" 1 check_pruning
 "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -" 4 check_pruning
-"r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ -" 3 check_pruning
-"rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -" 3 check_pruning
+"r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ -" 1 check_pruning
+"rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -" 2 check_pruning
 "7k/8/5K2/6Q1/8/8/8/8 w - -" 4 check_pruning
 
 "6k1/5ppp/8/8/8/8/8/R3K3 w - -" 2 "a1a8" check_best

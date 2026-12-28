@@ -1,4 +1,5 @@
 include "moves.sbpl"
+include "evaluate.sbpl"
 
 func swap_moves a ptr@Move b ptr@Move : in
     var saved Move
@@ -7,20 +8,44 @@ func swap_moves a ptr@Move b ptr@Move : in
     b saved sizeof@Move memcpy
 end
 
-func forcing_move? position ptr@Position move ptr@Move : bool in
-    position move Move.to ?? occupied? move Move.promotion ?? NO_PROMOTION != ||
+func en_passant_capture? position ptr@Position move ptr@Move : bool in
+    position move Move.from ?? kind_at 'p' = move Move.to ?? position Position.en_passant ?? = &&
 end
 
-; Alpha-beta skips more of the tree when strong moves are searched first
-func order_moves position ptr@Position moves ptr@Array@Move : in
+func forcing_move? position ptr@Position move ptr@Move : bool in
+    if position move Move.to ?? occupied? move Move.promotion ?? NO_PROMOTION != || then true return end
+    position move en_passant_capture?
+end
+
+; Prefers the most valuable victim, then the least valuable attacker
+func move_priority position ptr@Position move ptr@Move : int64 in
+    position move Move.to ?? kind_at kind_value move Move.promotion ?? kind_value + let gain
+    gain 10 * position move Move.from ?? kind_at kind_value -
+end
+
+; Alpha-beta skips more of the tree when strong moves are searched first.
+; Returns the number of captures and promotions, which come before all other moves.
+func order_moves position ptr@Position moves ptr@Array@Move : int64 in
     0 let sorted
 
     for 0 moves Array.len i do
         moves i Array.& let move
 
         if position move forcing_move? then
+            position move move_priority let priority
             move moves sorted Array.& swap_moves
+
+            sorted let place
+            while place 0 > do
+                moves place 1 - Array.& let previous
+                if position previous move_priority priority >= then break end
+                previous moves place Array.& swap_moves
+                place 1 - let place
+            end
+
             sorted 1 + let sorted
         end
     end
+
+    sorted
 end
