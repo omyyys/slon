@@ -1,10 +1,14 @@
 include "stdio.sbpl"
+include "bitboard.sbpl"
 
 ; Uppercase pieces are white, lowercase pieces are black
 const EMPTY '.'
 const START_SQUARES "RNBQKBNRPPPPPPPP................................pppppppprnbqkbnr"
 
-const BOARD_SIZE 64
+; A kind is a lowercase piece
+const PIECE_KINDS "pnbrqk"
+const KIND_COUNT 6
+
 const NO_SQUARE -1
 const NO_PROMOTION '\0'
 
@@ -21,29 +25,22 @@ const BLACK_KINGSIDE 4
 const BLACK_QUEENSIDE 8
 const ALL_CASTLING 15
 
-struct Rank in
-    a char
-    b char
-    c char
-    d char
-    e char
-    f char
-    g char
-    h char
-end
-
+; Every piece is on two boards, one for its kind and one for its colour.
+; The en passant square is the one a pawn just skipped, or NO_SQUARE.
+; The quiet plies are the moves by either side since the last capture or pawn move.
 struct Position in
-    rank1 Rank
-    rank2 Rank
-    rank3 Rank
-    rank4 Rank
-    rank5 Rank
-    rank6 Rank
-    rank7 Rank
-    rank8 Rank
+    pawns Bitboard
+    knights Bitboard
+    bishops Bitboard
+    rooks Bitboard
+    queens Bitboard
+    kings Bitboard
+    white Bitboard
+    black Bitboard
     white_to_move bool
     castling int64
     en_passant int64
+    quiet_plies int64
 end
 
 struct Move in
@@ -52,33 +49,76 @@ struct Move in
     promotion char
 end
 
-func square_at file int64 rank int64 : int64 in
-    rank 8 * file +
+func kind_board position ptr@Position kind char : ptr@Bitboard in
+    if kind 'p' = then position Position.pawns
+    elif kind 'n' = then position Position.knights
+    elif kind 'b' = then position Position.bishops
+    elif kind 'r' = then position Position.rooks
+    elif kind 'q' = then position Position.queens
+    else position Position.kings end
 end
 
-func file_of int64 : int64 in 8 % end
-func rank_of int64 : int64 in 8 / end
+func colour_board position ptr@Position white bool : ptr@Bitboard in
+    if white then position Position.white else position Position.black end
+end
+
+func pieces position ptr@Position kind char white bool : Bitboard in
+    position kind kind_board ?? position white colour_board ?? &
+end
+
+func occupied_squares position ptr@Position : Bitboard in
+    position Position.white ?? position Position.black ?? |
+end
+
+func occupied? position ptr@Position square int64 : bool in
+    position occupied_squares square has_square?
+end
+
+func king_square position ptr@Position white bool : int64 in
+    position 'k' white pieces lowest_square
+end
+
+func kind_at position ptr@Position square int64 : char in
+    for PIECE_KINDS KIND_COUNT kind do
+        if position kind kind_board ?? square has_square? then kind return end
+    end
+
+    EMPTY
+end
 
 func piece_at position ptr@Position square int64 : char in
-    position ptr@char square char??
+    position square kind_at let kind
+    if position Position.white ?? square has_square? then kind toupper else kind end
 end
 
-func put_piece position ptr@Position square int64 piece char : in
-    position ptr@char square piece char$$
+func add_square board ptr@Bitboard square int64 : in
+    board board ?? square square_board | !!
 end
 
-func piece_kind char : char in tolower end
-
-func colour_piece kind char white bool : char in
-    if white then kind toupper else kind end
+func remove_square board ptr@Bitboard square int64 : in
+    board board ?? square square_board ~ & !!
 end
 
-func colour_is? piece char white bool : bool in
-    if white then piece isupper? else piece islower? end
+func place_piece position ptr@Position square int64 kind char white bool : in
+    position kind kind_board square add_square
+    position white colour_board square add_square
+end
+
+func remove_piece position ptr@Position square int64 kind char white bool : in
+    position kind kind_board square remove_square
+    position white colour_board square remove_square
 end
 
 func start_position position ptr@Position : in
-    position START_SQUARES BOARD_SIZE memcpy
+    position 0 sizeof@Position memset
+
+    for 0 BOARD_SIZE square do
+        START_SQUARES square char?? let piece
+        if piece EMPTY != then
+            position square piece tolower piece isupper? place_piece
+        end
+    end
+
     position Position.white_to_move true !!
     position Position.castling ALL_CASTLING !!
     position Position.en_passant NO_SQUARE !!
@@ -100,13 +140,17 @@ func play_move position ptr@Position move ptr@Move : in
     move Move.promotion ?? let promotion
 
     position Position.white_to_move ?? let white
-    position from piece_at let piece
-    piece piece_kind let kind
+    position from kind_at let kind
+    position to kind_at let captured
     NO_SQUARE let en_passant
+
+    position from kind white remove_piece
+    if captured EMPTY != then position to captured white ! remove_piece end
+    position to if promotion NO_PROMOTION != then promotion else kind end white place_piece
 
     if kind 'p' = then
         if to position Position.en_passant ?? = then
-            position to file_of from rank_of square_at EMPTY put_piece
+            position to file_of from rank_of square_at 'p' white ! remove_piece
         end
 
         if to from - abs 16 = then
@@ -114,22 +158,18 @@ func play_move position ptr@Position move ptr@Move : in
         end
     end
 
-    if promotion NO_PROMOTION != then
-        promotion white colour_piece let piece
-    end
-
     if kind 'k' = to from - abs 2 = && then
         if to from > then to 1 + to 1 - else to 2 - to 1 + end let rook_from rook_to
 
-        position rook_to position rook_from piece_at put_piece
-        position rook_from EMPTY put_piece
+        position rook_from 'r' white remove_piece
+        position rook_to 'r' white place_piece
     end
 
-    position from EMPTY put_piece
-    position to piece put_piece
+    if kind 'p' = captured EMPTY != || then 0 else position Position.quiet_plies ?? 1 + end let quiet_plies
 
     from castling_lost to castling_lost | let lost
     position Position.castling position Position.castling ?? lost ~ & !!
     position Position.en_passant en_passant !!
+    position Position.quiet_plies quiet_plies !!
     position Position.white_to_move white ! !!
 end

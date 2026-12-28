@@ -1,0 +1,116 @@
+include "bitboard.sbpl"
+
+; Directions up to NORTH_WEST lead to higher squares, the rest to lower ones
+const NORTH 0
+const EAST 1
+const NORTH_EAST 2
+const NORTH_WEST 3
+const SOUTH 4
+const WEST 5
+const SOUTH_EAST 6
+const SOUTH_WEST 7
+const DIRECTION_COUNT 8
+
+private declare knight_table Bitboard BOARD_SIZE
+private declare king_table Bitboard BOARD_SIZE
+
+; Every square from a given one to the edge of an empty board, for each direction
+private declare ray_table Bitboard DIRECTION_COUNT BOARD_SIZE *
+
+private func step board Bitboard direction int64 : Bitboard in
+    if direction NORTH = then board north
+    elif direction EAST = then board east
+    elif direction NORTH_EAST = then board north east
+    elif direction NORTH_WEST = then board north west
+    elif direction SOUTH = then board south
+    elif direction WEST = then board west
+    elif direction SOUTH_EAST = then board south east
+    else board south west end
+end
+
+private func ray_entry square int64 direction int64 : ptr@Bitboard in
+    ray_table direction BOARD_SIZE * + square +
+end
+
+private func find_knight_attacks knight Bitboard : Bitboard in
+    knight north north let far_north
+    knight south south let far_south
+    knight east east let far_east
+    knight west west let far_west
+
+    far_north east far_north west | far_south east | far_south west |
+    far_east north | far_east south | far_west north | far_west south |
+end
+
+private func find_king_attacks king Bitboard : Bitboard in
+    EMPTY_BOARD let attacks
+
+    for 0 DIRECTION_COUNT direction do
+        attacks king direction step | let attacks
+    end
+
+    attacks
+end
+
+private func find_ray square int64 direction int64 : Bitboard in
+    EMPTY_BOARD let ray
+    square square_board direction step let next
+
+    while next any? do
+        ray next | let ray
+        next direction step let next
+    end
+
+    ray
+end
+
+for 0 BOARD_SIZE square do
+    knight_table square + square square_board find_knight_attacks !!
+    king_table square + square square_board find_king_attacks !!
+
+    for 0 DIRECTION_COUNT direction do
+        square direction ray_entry square direction find_ray !!
+    end
+end
+
+func knight_attacks square int64 : Bitboard in knight_table square + ?? end
+func king_attacks square int64 : Bitboard in king_table square + ?? end
+
+; The ray up to and including the first occupied square
+func ray_attacks square int64 occupied Bitboard direction int64 : Bitboard in
+    square direction ray_entry ?? let ray
+    ray occupied & let blockers
+
+    if blockers none? then ray return end
+
+    if direction SOUTH < then blockers lowest_square else blockers highest_square end let first_blocker
+    ray first_blocker direction ray_entry ?? ~ &
+end
+
+func rook_attacks square int64 occupied Bitboard : Bitboard in
+    square occupied NORTH ray_attacks
+    square occupied EAST ray_attacks |
+    square occupied SOUTH ray_attacks |
+    square occupied WEST ray_attacks |
+end
+
+func bishop_attacks square int64 occupied Bitboard : Bitboard in
+    square occupied NORTH_EAST ray_attacks
+    square occupied NORTH_WEST ray_attacks |
+    square occupied SOUTH_EAST ray_attacks |
+    square occupied SOUTH_WEST ray_attacks |
+end
+
+func queen_attacks square int64 occupied Bitboard : Bitboard in
+    square occupied rook_attacks square occupied bishop_attacks |
+end
+
+; These work on all pawns of a colour at once
+func pawns_forward pawns Bitboard white bool : Bitboard in
+    if white then pawns north else pawns south end
+end
+
+func pawn_attacks pawns Bitboard white bool : Bitboard in
+    pawns white pawns_forward let ahead
+    ahead east ahead west |
+end

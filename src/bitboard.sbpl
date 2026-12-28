@@ -1,0 +1,84 @@
+include "prelude.sbpl"
+
+; A set of squares, where bit 0 is a1, bit 7 is h1 and bit 63 is h8
+typealias Bitboard uint64
+
+const BOARD_SIZE 64
+
+const EMPTY_BOARD 0 Bitboard
+const LOWEST_BIT 1 Bitboard
+
+const FILE_A 0x0101010101010101 Bitboard
+const FILE_B FILE_A 1 <<
+const FILE_C FILE_A 2 <<
+const FILE_D FILE_A 3 <<
+const FILE_E FILE_A 4 <<
+const FILE_F FILE_A 5 <<
+const FILE_G FILE_A 6 <<
+const FILE_H FILE_A 7 <<
+
+const RANK_1 0xff Bitboard
+const RANK_2 RANK_1 8 <<
+const RANK_3 RANK_1 16 <<
+const RANK_4 RANK_1 24 <<
+const RANK_5 RANK_1 32 <<
+const RANK_6 RANK_1 40 <<
+const RANK_7 RANK_1 48 <<
+const RANK_8 RANK_1 56 <<
+
+const DARK_SQUARES 0xaa55aa55aa55aa55 Bitboard
+const LIGHT_SQUARES DARK_SQUARES ~
+
+func square_at file int64 rank int64 : int64 in
+    rank 8 * file +
+end
+
+func file_of int64 : int64 in 8 % end
+func rank_of int64 : int64 in 8 / end
+
+func square_board square int64 : Bitboard in
+    LOWEST_BIT square <<
+end
+
+func any? Bitboard : bool in EMPTY_BOARD != end
+func none? Bitboard : bool in EMPTY_BOARD = end
+
+func has_square? board Bitboard square int64 : bool in
+    board square square_board & any?
+end
+
+func north Bitboard : Bitboard in 8 << end
+func south Bitboard : Bitboard in 8 >> end
+func east Bitboard : Bitboard in FILE_H ~ & 1 << end
+func west Bitboard : Bitboard in FILE_A ~ & 1 >> end
+
+func without_lowest board Bitboard : Bitboard in
+    board board LOWEST_BIT - &
+end
+
+func more_than_one? Bitboard : bool in without_lowest any? end
+
+; The top six bits of DE_BRUIJN << n differ for every n, so they identify a lone bit n
+private const DE_BRUIJN 0x03f79d71b4cb0a89 Bitboard
+private declare lone_bit_squares int64 BOARD_SIZE
+
+private func lone_bit_index Bitboard : int64 in
+    DE_BRUIJN * 58 >> int64
+end
+
+for 0 BOARD_SIZE square do
+    lone_bit_squares square square_board lone_bit_index square int64$$
+end
+
+func lowest_square board Bitboard : int64 in
+    lone_bit_squares board board neg & lone_bit_index int64??
+end
+
+func highest_square board Bitboard : int64 in
+    ; Fill every bit below the highest one
+    for [ 1 2 4 8 16 32 ] distance do
+        board board distance >> | let board
+    end
+
+    lone_bit_squares board board 1 >> ^ lone_bit_index int64??
+end

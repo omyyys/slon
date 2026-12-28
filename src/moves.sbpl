@@ -1,88 +1,27 @@
 include "array.sbpl"
+include "attacks.sbpl"
 include "position.sbpl"
 
-; File and rank offsets, with the rook directions before the bishop directions
-[
-    0 1   1  0    0 -1   -1 0
-    1 1   1 -1   -1 -1   -1 1
-
-] drop let QUEEN_STEPS
-
-[
-     1  2    2  1    2 -1    1 -2
-    -1 -2   -2 -1   -2  1   -1  2
-
-] drop let KNIGHT_STEPS
-
-define ROOK_DIRECTIONS 0 4
-define BISHOP_DIRECTIONS 4 8
-define ALL_DIRECTIONS 0 8
-
-func offset_square square int64 file_step int64 rank_step int64 : int64 in
-    square file_of file_step + let file
-    square rank_of rank_step + let rank
-
-    if file 0 < file 7 > || rank 0 < || rank 7 > || then NO_SQUARE return end
-    file rank square_at
-end
-
-func step_square square int64 steps ptr@int64 i int64 : int64 in
-    square steps i 2 * int64?? steps i 2 * 1 + int64?? offset_square
-end
-
-func holds? position ptr@Position square int64 piece char : bool in
-    if square NO_SQUARE = then false return end
-    position square piece_at piece =
-end
-
-func forward bool : int64 in
-    if then 1 else -1 end
-end
-
+; Attacks are symmetric. A piece attacks the square if the same kind of piece
+; standing on the square would attack it. Only pawns also need the colour reversed.
 func attacked? position ptr@Position square int64 by_white bool : bool in
-    by_white forward neg let backward
-    'p' by_white colour_piece let pawn
-    if position square -1 backward offset_square pawn holds? then true return end
-    if position square 1 backward offset_square pawn holds? then true return end
+    position occupied_squares let occupied
+    position 'q' by_white pieces let queens
 
-    'n' by_white colour_piece let knight
-    for 0 8 i do
-        if position square KNIGHT_STEPS i step_square knight holds? then true return end
-    end
+    square square_board by_white ! pawn_attacks position 'p' by_white pieces & let pawns
+    square knight_attacks position 'n' by_white pieces & let knights
+    square king_attacks position 'k' by_white pieces & let kings
+    if pawns knights | kings | any? then true return end
 
-    for 0 8 i do
-        if i 4 < then 'r' else 'b' end let slider
-        square QUEEN_STEPS i step_square let from
-        true let adjacent
+    position 'b' by_white pieces queens | let diagonal_sliders
+    if square occupied bishop_attacks diagonal_sliders & any? then true return end
 
-        while from NO_SQUARE != do
-            position from piece_at let piece
-
-            if piece EMPTY != then
-                piece piece_kind let kind
-                kind 'q' = kind slider = || kind 'k' = adjacent && || let attacks
-                if piece by_white colour_is? attacks && then true return end
-                break
-            end
-
-            from QUEEN_STEPS i step_square let from
-            false let adjacent
-        end
-    end
-
-    false
+    position 'r' by_white pieces queens | let straight_sliders
+    square occupied rook_attacks straight_sliders & any?
 end
 
 func in_check? position ptr@Position white bool : bool in
-    'k' white colour_piece let king
-
-    for 0 BOARD_SIZE square do
-        if position square piece_at king = then
-            position square white ! attacked? return
-        end
-    end
-
-    false
+    position position white king_square white ! attacked?
 end
 
 func add_move moves ptr@Array@Move from int64 to int64 promotion char : in
@@ -93,62 +32,77 @@ func add_move moves ptr@Array@Move from int64 to int64 promotion char : in
     moves move 1 Array.append
 end
 
-func add_pawn_move moves ptr@Array@Move from int64 to int64 : in
-    if to rank_of 0 = to rank_of 7 = || then
-        moves from to 'q' add_move
-        moves from to 'r' add_move
-        moves from to 'b' add_move
-        moves from to 'n' add_move
-    else
-        moves from to NO_PROMOTION add_move
+func add_moves moves ptr@Array@Move from int64 targets Bitboard : in
+    while targets any? do
+        moves from targets lowest_square NO_PROMOTION add_move
+        targets without_lowest let targets
     end
 end
 
-func pawn_moves position ptr@Position moves ptr@Array@Move from int64 : in
-    position Position.white_to_move ?? let white
-    white forward let ahead
-    if white then 1 else 6 end let start_rank
+; Every pawn reached its target by the same step, so subtracting it gives the origin
+func add_pawn_moves moves ptr@Array@Move targets Bitboard step int64 : in
+    while targets any? do
+        targets lowest_square let to
+        to step - let from
 
-    from 0 ahead offset_square let to
-    if position to EMPTY holds? then
-        moves from to add_pawn_move
-
-        from 0 ahead 2 * offset_square let to
-        if from rank_of start_rank = position to EMPTY holds? && then
+        if RANK_1 RANK_8 | to has_square? then
+            for "qrbn" 4 promotion do
+                moves from to promotion add_move
+            end
+        else
             moves from to NO_PROMOTION add_move
         end
-    end
 
-    for [ -1 1 ] side do
-        from side ahead offset_square let to
-
-        if to NO_SQUARE != then
-            position to piece_at white ! colour_is? let captures
-            if captures to position Position.en_passant ?? = || then
-                moves from to add_pawn_move
-            end
-        end
+        targets without_lowest let targets
     end
 end
 
-func step_moves position ptr@Position moves ptr@Array@Move from int64 steps ptr@int64 first int64 last int64 slides bool : in
+func pawn_moves position ptr@Position moves ptr@Array@Move : in
     position Position.white_to_move ?? let white
+    position 'p' white pieces let pawns
+    position occupied_squares ~ let empty
 
-    for first last i do
-        from steps i step_square let to
+    if white then 8 else -8 end let forward
+    if white then RANK_3 else RANK_6 end let after_first_step
 
-        while to NO_SQUARE != do
-            position to piece_at let target
-            if target white colour_is? ! then moves from to NO_PROMOTION add_move end
-            if target EMPTY != slides ! || then break end
+    pawns white pawns_forward let ahead
+    ahead empty & let single_steps
+    single_steps after_first_step & white pawns_forward empty & let double_steps
 
-            to steps i step_square let to
-        end
+    moves single_steps forward add_pawn_moves
+    moves double_steps forward 2 * add_pawn_moves
+
+    position white ! colour_board ?? let capturable
+    position Position.en_passant ?? let en_passant
+    if en_passant NO_SQUARE != then capturable en_passant square_board | let capturable end
+
+    moves ahead east capturable & forward 1 + add_pawn_moves
+    moves ahead west capturable & forward 1 - add_pawn_moves
+end
+
+func piece_attacks kind char square int64 occupied Bitboard : Bitboard in
+    if kind 'n' = then square knight_attacks
+    elif kind 'b' = then square occupied bishop_attacks
+    elif kind 'r' = then square occupied rook_attacks
+    elif kind 'q' = then square occupied queen_attacks
+    else square king_attacks end
+end
+
+func piece_moves position ptr@Position moves ptr@Array@Move kind char : in
+    position Position.white_to_move ?? let white
+    position occupied_squares let occupied
+    position white colour_board ?? let own
+    position kind white pieces let remaining
+
+    while remaining any? do
+        remaining lowest_square let from
+        moves from kind from occupied piece_attacks own ~ & add_moves
+        remaining without_lowest let remaining
     end
 end
 
 ; Whether the king lands in check is left to legal_moves
-func castling_moves position ptr@Position moves ptr@Array@Move king int64 : in
+func castling_moves position ptr@Position moves ptr@Array@Move : in
     position Position.white_to_move ?? let white
     position Position.castling ?? let rights
 
@@ -158,42 +112,22 @@ func castling_moves position ptr@Position moves ptr@Array@Move king int64 : in
     if kingside queenside | 0 = then return end
     if position white in_check? then return end
 
+    position white king_square let king
+    if white then RANK_1 else RANK_8 end let home_rank
+    position occupied_squares home_rank & let blockers
+
     if kingside then
-        position king 1 + EMPTY holds? position king 2 + EMPTY holds? && let clear
+        blockers FILE_F FILE_G | & none? let clear
         if clear position king 1 + white ! attacked? ! && then
             moves king king 2 + NO_PROMOTION add_move
         end
     end
 
     if queenside then
-        position king 1 - EMPTY holds? position king 2 - EMPTY holds? && position king 3 - EMPTY holds? && let clear
+        blockers FILE_B FILE_C | FILE_D | & none? let clear
         if clear position king 1 - white ! attacked? ! && then
             moves king king 2 - NO_PROMOTION add_move
         end
-    end
-end
-
-func piece_moves position ptr@Position moves ptr@Array@Move from int64 : in
-    position from piece_at piece_kind let kind
-
-    if kind 'p' = then
-        position moves from pawn_moves
-
-    elif kind 'n' = then
-        position moves from KNIGHT_STEPS ALL_DIRECTIONS false step_moves
-
-    elif kind 'b' = then
-        position moves from QUEEN_STEPS BISHOP_DIRECTIONS true step_moves
-
-    elif kind 'r' = then
-        position moves from QUEEN_STEPS ROOK_DIRECTIONS true step_moves
-
-    elif kind 'q' = then
-        position moves from QUEEN_STEPS ALL_DIRECTIONS true step_moves
-
-    elif kind 'k' = then
-        position moves from QUEEN_STEPS ALL_DIRECTIONS false step_moves
-        position moves from castling_moves
     end
 end
 
@@ -203,11 +137,9 @@ func legal_moves position ptr@Position moves ptr@Array@Move : in
 
     var candidates Array@Move
 
-    for 0 BOARD_SIZE square do
-        if position square piece_at white colour_is? then
-            position candidates square piece_moves
-        end
-    end
+    position candidates pawn_moves
+    for "nbrqk" 5 kind do position candidates kind piece_moves end
+    position candidates castling_moves
 
     var next Position
 

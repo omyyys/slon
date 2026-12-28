@@ -1,0 +1,114 @@
+include "moves.sbpl"
+
+const CLAIMABLE_QUIET_PLIES 100
+const FORCED_QUIET_PLIES 150
+
+const CLAIMABLE_REPETITIONS 3
+const FORCED_REPETITIONS 5
+
+; The history holds every position since the start, including the current one
+struct Game in
+    position Position
+    moves Array@Move
+    history Array@Position
+end
+
+func en_passant_possible? position ptr@Position moves ptr@Array@Move : bool in
+    position Position.en_passant ?? let en_passant
+    if en_passant NO_SQUARE = then false return end
+
+    for 0 moves Array.len i do
+        moves i Array.& let move
+        position move Move.from ?? kind_at 'p' = let pawn
+        if pawn move Move.to ?? en_passant = && then true return end
+    end
+
+    false
+end
+
+func Game.begin_turn game ptr@Game : in
+    game Game.position let position
+    position game Game.moves legal_moves
+
+    ; Positions only differ by en passant if the capture is legal
+    if position game Game.moves en_passant_possible? ! then
+        position Position.en_passant NO_SQUARE !!
+    end
+
+    game Game.history position 1 Array.append
+end
+
+func Game.start game ptr@Game : in
+    game Game.history Array.clear
+    game Game.position start_position
+    game Game.begin_turn
+end
+
+func Game.play game ptr@Game move ptr@Move : in
+    game Game.position move play_move
+    game Game.begin_turn
+end
+
+func Game.in_check? game ptr@Game : bool in
+    game Game.position game Game.position Position.white_to_move ?? in_check?
+end
+
+func same_position? a ptr@Position b ptr@Position : bool in
+    for PIECE_KINDS KIND_COUNT kind do
+        if a kind kind_board ?? b kind kind_board ?? != then false return end
+    end
+
+    a Position.white ?? b Position.white ?? =
+    a Position.black ?? b Position.black ?? = &&
+    a Position.white_to_move ?? b Position.white_to_move ?? = &&
+    a Position.castling ?? b Position.castling ?? = &&
+    a Position.en_passant ?? b Position.en_passant ?? = &&
+end
+
+func Game.repetitions game ptr@Game : int64 in
+    0 let count
+
+    for 0 game Game.history Array.len i do
+        if game Game.history i Array.& game Game.position same_position? then
+            count 1 + let count
+        end
+    end
+
+    count
+end
+
+; Neither side can ever give checkmate with a lone minor piece,
+; or with any number of bishops that all stand on one colour
+func insufficient_material? position ptr@Position : bool in
+    position Position.pawns ?? position Position.rooks ?? | position Position.queens ?? | let mating_pieces
+    if mating_pieces any? then false return end
+
+    position Position.knights ?? position Position.bishops ?? let knights bishops
+    if knights bishops | more_than_one? ! then true return end
+
+    bishops LIGHT_SQUARES & none? bishops DARK_SQUARES & none? || let one_colour
+    knights none? one_colour &&
+end
+
+func Game.draw_claimable? game ptr@Game : bool in
+    game Game.repetitions CLAIMABLE_REPETITIONS >=
+    game Game.position Position.quiet_plies ?? CLAIMABLE_QUIET_PLIES >= ||
+end
+
+; Describes the end of the game, or returns NULL while it goes on.
+; Checkmate comes first because it stands even on the last quiet move.
+func Game.result game ptr@Game : string in
+    if game Game.moves Array.len 0 = then
+        if game Game.in_check? ! then "Stalemate, 1/2-1/2" return end
+        if game Game.position Position.white_to_move ?? then "Checkmate, 0-1" else "Checkmate, 1-0" end return
+    end
+
+    if game Game.position insufficient_material? then "Insufficient material, 1/2-1/2" return end
+    if game Game.repetitions FORCED_REPETITIONS >= then "Fivefold repetition, 1/2-1/2" return end
+
+    if game Game.position Position.quiet_plies ?? FORCED_QUIET_PLIES >= then
+        "Seventy-five move rule, 1/2-1/2" return
+    end
+
+    NULL string
+end

@@ -107,7 +107,7 @@ end
 
 func san_matches? position ptr@Position move ptr@Move san ptr@San : bool in
     move Move.from ?? move Move.to ?? let from to
-    position from piece_at piece_kind let kind
+    position from kind_at let kind
 
     if kind san San.kind ?? != to san San.to ?? != || then false return end
     if move Move.promotion ?? san San.promotion ?? != then false return end
@@ -118,7 +118,7 @@ func san_matches? position ptr@Position move ptr@Move san ptr@San : bool in
 
     ; A pawn changes file only when capturing, which covers en passant
     kind 'p' = from file_of to file_of != && let pawn_captures
-    position to EMPTY holds? ! pawn_captures || let captures
+    position to occupied? pawn_captures || let captures
     kind 'k' = to from - abs 2 = && let castles
 
     captures san San.captures ?? = castles san San.castles ?? = &&
