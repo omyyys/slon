@@ -1,6 +1,6 @@
 SBPL ?= ../sbplsbpl/sbpl
 
-.PHONY: all run test
+.PHONY: all run test test-rules test-search
 
 all: build/slon
 
@@ -11,9 +11,11 @@ build/slon: $(wildcard src/*.sbpl)
 run: build/slon
 	./build/slon
 
-build/rules-test: tests/rules.sbpl $(wildcard src/*.sbpl)
+build/%-test: tests/%.sbpl tests/support.sbpl $(wildcard src/*.sbpl)
 	mkdir -p build
-	$(SBPL) -o $@ tests/rules.sbpl
+	$(SBPL) -o $@ $<
 
-test: build/rules-test
-	./build/rules-test
+test: test-rules test-search
+
+test-rules test-search: test-%: build/%-test
+	./$<

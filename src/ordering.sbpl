@@ -1,0 +1,26 @@
+include "moves.sbpl"
+
+func swap_moves a ptr@Move b ptr@Move : in
+    var saved Move
+    saved a sizeof@Move memcpy
+    a b sizeof@Move memcpy
+    b saved sizeof@Move memcpy
+end
+
+func forcing_move? position ptr@Position move ptr@Move : bool in
+    position move Move.to ?? occupied? move Move.promotion ?? NO_PROMOTION != ||
+end
+
+; Alpha-beta skips more of the tree when strong moves are searched first
+func order_moves position ptr@Position moves ptr@Array@Move : in
+    0 let sorted
+
+    for 0 moves Array.len i do
+        moves i Array.& let move
+
+        if position move forcing_move? then
+            move moves sorted Array.& swap_moves
+            sorted 1 + let sorted
+        end
+    end
+end

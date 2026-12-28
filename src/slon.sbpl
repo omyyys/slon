@@ -1,5 +1,8 @@
 include "game.sbpl"
 include "notation.sbpl"
+include "search.sbpl"
+
+const SEARCH_DEPTH 4
 
 func print_position position ptr@Position : in
     '\n' putchar
@@ -60,16 +63,40 @@ func colour_name bool : string in
     if then "white" else "black" end
 end
 
+func read_move game ptr@Game input string : ptr@Move in
+    declare coordinate char MOVE_TEXT_SIZE
+    game Game.moves let moves
+
+    moves input find_move let move
+    if move NULL != then move return end
+
+    if game Game.position moves input coordinate san_to_coordinate then
+        moves coordinate find_move return
+    end
+
+    NULL ptr@Move
+end
+
+func choose_move search ptr@Search game ptr@Game : ptr@Move in
+    declare text char MOVE_TEXT_SIZE
+
+    search game SEARCH_DEPTH Search.run
+    text search Search.best write_move
+    "slon plays " prints text puts
+
+    search Search.best
+end
+
 func repl : in
     var game Game
+    var search Search
     var line Buffer
-    declare coordinate char MOVE_TEXT_SIZE
 
     game Game.start
     game Game.position let position
     game Game.moves let moves
 
-    "Enter moves in standard notation. Commands: moves, board, draw, quit" puts
+    "Enter moves in standard notation. Commands: go, moves, board, draw, quit" puts
     position print_position
 
     while true do
@@ -90,12 +117,7 @@ func repl : in
             continue
         end
 
-        moves input find_move let move
-        if move NULL = then
-            if position moves input coordinate san_to_coordinate then
-                moves coordinate find_move let move
-            end
-        end
+        if input "go" streq? then search game choose_move else game input read_move end let move
 
         if move NULL = then
             "Illegal move: " prints input puts

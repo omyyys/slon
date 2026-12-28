@@ -1,0 +1,49 @@
+include "position.sbpl"
+
+; Scores are in hundredths of a pawn
+const PAWN_VALUE 100
+const KNIGHT_VALUE 320
+const BISHOP_VALUE 330
+const ROOK_VALUE 500
+const QUEEN_VALUE 900
+
+const CENTRE_BONUS 10
+const CENTRE FILE_D FILE_E | RANK_4 RANK_5 | &
+const WIDE_CENTRE FILE_C FILE_D | FILE_E | FILE_F | RANK_3 RANK_4 | RANK_5 | RANK_6 | &
+
+func kind_value kind char : int64 in
+    if kind 'p' = then PAWN_VALUE
+    elif kind 'n' = then KNIGHT_VALUE
+    elif kind 'b' = then BISHOP_VALUE
+    elif kind 'r' = then ROOK_VALUE
+    elif kind 'q' = then QUEEN_VALUE
+    else 0 end
+end
+
+func material_score position ptr@Position white bool : int64 in
+    0 let score
+
+    for PIECE_KINDS KIND_COUNT kind do
+        position kind white pieces count_squares kind kind_value * score + let score
+    end
+
+    score
+end
+
+func centre_score position ptr@Position white bool : int64 in
+    position Position.pawns ?? position Position.knights ?? | position Position.bishops ?? |
+    position white colour_board ?? & let pieces
+
+    pieces CENTRE & count_squares pieces WIDE_CENTRE & count_squares + CENTRE_BONUS *
+end
+
+func side_score position ptr@Position white bool : int64 in
+    position white material_score
+    position white centre_score +
+end
+
+; Positive when the side to move is better
+func evaluate position ptr@Position : int64 in
+    position Position.white_to_move ?? let white
+    position white side_score position white ! side_score -
+end

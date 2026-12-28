@@ -1,0 +1,85 @@
+include "support.sbpl"
+include "../src/search.sbpl"
+
+; The same search without pruning or ordering
+func full_search search ptr@Search position ptr@Position depth int64 : int64 in
+    var moves Array@Move
+    position moves legal_moves
+
+    if moves Array.len 0 = then
+        if position position Position.white_to_move ?? in_check? then MATE_SCORE depth + neg else DRAW_SCORE end return
+    end
+
+    if search position Search.drawn? then moves Array.free DRAW_SCORE return end
+    if depth 0 = then moves Array.free position evaluate return end
+
+    search Search.line position 1 Array.append
+    var next Position
+    INFINITE_SCORE neg let best
+
+    for 0 moves Array.len i do
+        next position sizeof@Position memcpy
+        next moves i Array.& play_move
+        search next depth 1 - full_search neg let score
+        if score best > then score let best end
+    end
+
+    var last Position
+    search Search.line last Array.pop drop
+    moves Array.free
+    best
+end
+
+var game Game
+var search Search
+
+func check_best fen string depth int64 expected string : in
+    declare text char MOVE_TEXT_SIZE
+    game fen Game.load
+    search game depth Search.run
+    text search Search.best write_move
+
+    fen prints ": " prints text puts
+    text expected streq? expected assert_msg
+end
+
+func check_pruning fen string depth int64 : in
+    game fen Game.load
+    search game depth Search.run
+
+    var plain Search
+    plain game Game.position depth full_search search Search.score ?? = fen assert_msg
+    game Game.history Array.len 1 = "search changed the game" assert_msg
+    search Search.line Array.len 1 = "search line was not restored" assert_msg
+end
+
+"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" 3 check_pruning
+"r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -" 3 check_pruning
+"8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -" 4 check_pruning
+"r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ -" 3 check_pruning
+"rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -" 3 check_pruning
+"7k/8/5K2/6Q1/8/8/8/8 w - -" 4 check_pruning
+
+"6k1/5ppp/8/8/8/8/8/R3K3 w - -" 2 "a1a8" check_best
+"r3k3/8/8/8/8/8/5PPP/6K1 b - -" 2 "a8a1" check_best
+search Search.score ?? MATE_SCORE > assert
+
+"4k3/8/8/3q4/4P3/8/8/4K3 w - -" 2 "e4d5" check_best
+"8/P7/8/8/8/8/7k/K7 w - -" 1 "a7a8q" check_best
+
+; Two rooks mate in two
+"7k/8/8/8/8/8/R7/1R4K1 w - -" 4 check_pruning
+search Search.score ?? MATE_SCORE > assert
+
+; Ng8 would bring back the start position after four quiet plies
+game Game.start
+game "Nf3 Nf6 Ng1" Game.play_line
+search game 1 Search.run
+
+var repeat Position
+repeat start_position
+search repeat Search.repeated? ! assert
+repeat Position.quiet_plies 4 !!
+search repeat Search.repeated? assert
+
+"All search tests passed" puts

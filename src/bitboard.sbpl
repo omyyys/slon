@@ -58,6 +58,17 @@ end
 
 func more_than_one? Bitboard : bool in without_lowest any? end
 
+func count_squares board Bitboard : int64 in
+    0 let count
+
+    while board any? do
+        board without_lowest let board
+        count 1 + let count
+    end
+
+    count
+end
+
 ; The top six bits of DE_BRUIJN << n differ for every n, so they identify a lone bit n
 private const DE_BRUIJN 0x03f79d71b4cb0a89 Bitboard
 private declare lone_bit_squares int64 BOARD_SIZE
