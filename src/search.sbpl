@@ -2,9 +2,14 @@ include "game.sbpl"
 include "evaluate.sbpl"
 include "ordering.sbpl"
 include "limits.sbpl"
+include "table.sbpl"
 
 const DRAW_SCORE 0
+
+; Reduced by the number of plies to the mate, so that closer mates score higher
 const MATE_SCORE 100000
+const LONGEST_MATE 1000
+
 const INFINITE_SCORE 1000000
 
 const MAX_DEPTH 64
@@ -22,6 +27,7 @@ struct Search in
     depth int64
     nodes int64
     line Array@Position
+    root_length int64
     start_time int64
     stopped bool
 end
@@ -73,6 +79,35 @@ func Search.drawn? search ptr@Search position ptr@Position : bool in
     search position Search.repeated?
 end
 
+; The distance from the root to the position being searched, which is not on the line yet
+func Search.ply search ptr@Search : int64 in
+    search Search.line Array.len search Search.root_length ?? - 1 +
+end
+
+func Search.mated_score search ptr@Search : int64 in
+    search Search.ply MATE_SCORE -
+end
+
+; The table counts the plies to a mate from its own position, because that can be reached at different distances.
+; Adding plies makes a mate closer, and subtracting them makes it further away.
+func shift_mate score int64 plies int64 : int64 in
+    if score MATE_SCORE LONGEST_MATE - >= then score plies +
+    elif score LONGEST_MATE MATE_SCORE - <= then score plies -
+    else score end
+end
+
+; Returns the remembered score, and whether it settles a search to this depth
+func Search.table_score search ptr@Search entry ptr@Entry depth int64 alpha int64 beta int64 : int64 bool in
+    entry Entry.score ?? int64 search Search.ply neg shift_mate let score
+    entry Entry.bound ?? let bound
+
+    bound EXACT_SCORE =
+    bound LOWER_BOUND = score beta >= && ||
+    bound UPPER_BOUND = score alpha <= && || let conclusive
+
+    score conclusive entry Entry.depth ?? int64 depth >= &&
+end
+
 ; Follows captures and promotions until none are left, so that no exchange is judged halfway.
 ; A side may stop at any point and keep the current score, unless it has to answer a check.
 func Search.settle search ptr@Search position ptr@Position alpha int64 beta int64 : int64 in
@@ -83,7 +118,7 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
 
     if check then
         position moves legal_moves
-        if moves Array.len 0 = then MATE_SCORE neg return end
+        if moves Array.len 0 = then search Search.mated_score return end
     end
 
     if search position Search.drawn? then moves Array.free DRAW_SCORE return end
@@ -92,13 +127,12 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
     if best beta >= then moves Array.free best return end
     if best alpha > then best let alpha end
 
-    if check ! then position moves legal_moves end
-    position moves order_moves let count
-    if check then moves Array.len let count end
+    if check ! then position moves legal_captures end
+    position moves order_moves
 
     var next Position
 
-    for 0 count i do
+    for 0 moves Array.len i do
         next position sizeof@Position memcpy
         next moves i Array.& play_move
         search next beta neg alpha neg Search.settle neg let score
@@ -120,21 +154,32 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
 
     if search Search.enter_node ! then 0 return end
 
+    search position Search.drawn? let drawn
+    position position_key let key
+    key find_entry let entry
+
+    if entry NULL != drawn ! && then
+        search entry depth alpha beta Search.table_score let score conclusive
+        if conclusive then score return end
+    end
+
     var moves Array@Move
     position moves legal_moves
 
-    ; Mates found with more depth left are closer
     if moves Array.len 0 = then
-        if position position Position.white_to_move ?? in_check? then MATE_SCORE depth + neg else DRAW_SCORE end return
+        if position position Position.white_to_move ?? in_check? then search Search.mated_score else DRAW_SCORE end return
     end
 
-    if search position Search.drawn? then moves Array.free DRAW_SCORE return end
+    if drawn then moves Array.free DRAW_SCORE return end
 
-    position moves order_moves drop
+    position moves order_moves
+    if entry NULL != then moves entry put_table_move_first end
     search Search.line position 1 Array.append
 
     var next Position
+    var best_move Move
     INFINITE_SCORE neg let best
+    alpha let original_alpha
 
     for 0 moves Array.len i do
         next position sizeof@Position memcpy
@@ -142,7 +187,11 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         search next depth 1 - beta neg alpha neg Search.visit neg let score
         if search Search.stopped ?? then break end
 
-        if score best > then score let best end
+        if score best > then
+            score let best
+            best_move moves i Array.& sizeof@Move memcpy
+        end
+
         if score alpha > then score let alpha end
         if alpha beta >= then break end
     end
@@ -150,6 +199,12 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     var last Position
     search Search.line last Array.pop drop
     moves Array.free
+
+    if search Search.stopped ?? ! then
+        if best beta >= then LOWER_BOUND elif best original_alpha <= then UPPER_BOUND else EXACT_SCORE end let bound
+        key best_move best search Search.ply shift_mate bound depth store_entry
+    end
+
     best
 end
 
@@ -177,7 +232,7 @@ func Search.deepen search ptr@Search position ptr@Position moves ptr@Array@Move 
 end
 
 func Search.mate_found? search ptr@Search : bool in
-    search Search.score ?? abs MATE_SCORE >=
+    search Search.score ?? abs MATE_SCORE LONGEST_MATE - >=
 end
 
 ; Searches one move deeper at a time until a limit is reached. The game must not be over.
@@ -192,10 +247,13 @@ func Search.run search ptr@Search game ptr@Game : in
     search Search.score 0 !!
     search Search.line Array.clear
     search Search.line game Game.history Array.items Array.append
+    search Search.root_length search Search.line Array.len !!
 
     var moves Array@Move
     moves game Game.moves Array.items Array.append
-    position moves order_moves drop
+    position moves order_moves
+    position position_key find_entry let entry
+    if entry NULL != then moves entry put_table_move_first end
     search Search.best moves 0 Array.& sizeof@Move memcpy
 
     search Search.limits Limits.depth ?? let last_depth

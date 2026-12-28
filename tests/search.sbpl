@@ -7,7 +7,7 @@ func full_settle search ptr@Search position ptr@Position : int64 in
     var moves Array@Move
     position moves legal_moves
 
-    if check moves Array.len 0 = && then MATE_SCORE neg return end
+    if check moves Array.len 0 = && then search Search.mated_score return end
     if search position Search.drawn? then moves Array.free DRAW_SCORE return end
 
     var next Position
@@ -35,7 +35,7 @@ func full_search search ptr@Search position ptr@Position depth int64 : int64 in
     position moves legal_moves
 
     if moves Array.len 0 = then
-        if position position Position.white_to_move ?? in_check? then MATE_SCORE depth + neg else DRAW_SCORE end return
+        if position position Position.white_to_move ?? in_check? then search Search.mated_score else DRAW_SCORE end return
     end
 
     if search position Search.drawn? then moves Array.free DRAW_SCORE return end
@@ -57,10 +57,43 @@ func full_search search ptr@Search position ptr@Position depth int64 : int64 in
     best
 end
 
+; Compares the captures in every position up to a depth with those among all legal moves
+func check_captures position ptr@Position depth int64 : int64 in
+    var moves Array@Move
+    var captures Array@Move
+    position moves legal_moves
+    position captures legal_captures
+
+    var next Position
+    0 let found
+    0 let total
+
+    for 0 moves Array.len i do
+        moves i Array.& let move
+
+        if position move forcing_move? then
+            captures found Array.& move sizeof@Move memeq? "missing or unexpected capture" assert_msg
+            found 1 + let found
+        end
+
+        if depth 0 > then
+            next position sizeof@Position memcpy
+            next move play_move
+            total next depth 1 - check_captures + let total
+        end
+    end
+
+    found captures Array.len = "unexpected capture" assert_msg
+    moves Array.free
+    captures Array.free
+    total found +
+end
+
 var game Game
 var search Search
 
 func run_depth search ptr@Search game ptr@Game depth int64 : in
+    clear_table
     search Search.limits Limits.clear
     search Search.limits Limits.depth depth !!
     search game Search.run
@@ -94,6 +127,7 @@ func check_pruning fen string depth int64 : in
     search game depth run_depth
 
     var plain Search
+    plain Search.root_length 1 !!
     plain game Game.position search Search.depth ?? full_search search Search.score ?? = fen assert_msg
     game Game.history Array.len 1 = "search changed the game" assert_msg
     search Search.line Array.len 1 = "search line was not restored" assert_msg
@@ -101,6 +135,7 @@ end
 
 func check_settle fen string : in
     var plain Search
+    plain Search.root_length 1 !!
     game fen Game.load
     plain game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle let score
     plain game Game.position full_settle score = fen assert_msg
@@ -121,12 +156,23 @@ end
 game "4k3/8/8/2pP4/8/8/8/4K3 w - c6" Game.load
 search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle 110 = assert
 
+for [
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -"
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -"
+    "r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ -"
+    "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ -"
+] fen do
+    game fen Game.load
+    game Game.position 2 check_captures let count
+    fen prints ": " prints count printi64 " captures" puts
+end
+
 ; Taking a protected pawn or rook with the queen loses her
 "4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" 690 check_score
 "4k3/2p5/3r4/8/8/8/3Q4/4K3 w - -" 300 check_score
 
 ; The last move is searched far enough to see that it mates
-"6k1/5ppp/8/8/8/8/8/R3K3 w - -" MATE_SCORE check_score
+"6k1/5ppp/8/8/8/8/8/R3K3 w - -" MATE_SCORE 1 - check_score
 
 "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" 3 check_pruning
 "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -" 1 check_pruning
@@ -137,14 +183,14 @@ search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle 110 = 
 
 "6k1/5ppp/8/8/8/8/8/R3K3 w - -" 2 "a1a8" check_best
 "r3k3/8/8/8/8/8/5PPP/6K1 b - -" 2 "a8a1" check_best
-search Search.score ?? MATE_SCORE >= assert
+search Search.mate_found? assert
 
 "4k3/8/8/3q4/4P3/8/8/4K3 w - -" 2 "e4d5" check_best
 "8/P7/8/8/8/8/7k/K7 w - -" 1 "a7a8q" check_best
 
 ; Two rooks mate in two
 "7k/8/8/8/8/8/R7/1R4K1 w - -" 4 check_pruning
-search Search.score ?? MATE_SCORE >= assert
+search Search.mate_found? assert
 
 ; Ng8 would bring back the start position after four quiet plies
 game Game.start
@@ -156,6 +202,49 @@ repeat start_position
 search repeat Search.repeated? ! assert
 repeat Position.quiet_plies 4 !!
 search repeat Search.repeated? assert
+
+func key_after line string : uint64 in
+    game Game.start
+    game line Game.play_line
+    game Game.position position_key
+end
+
+func fen_key fen string : uint64 in
+    var position Position
+    position fen read_fen
+    position position_key
+end
+
+; The order of the moves does not matter, but everything else about the position does
+"Nf3 Nf6 Nc3 Nc6" key_after "Nc3 Nc6 Nf3 Nf6" key_after = assert
+"r3k2r/8/8/8/8/8/8/R3K2R w KQkq -" fen_key let original
+original "r3k2r/8/8/8/8/8/8/R3K2R b KQkq -" fen_key != assert
+original "r3k2r/8/8/8/8/8/8/R3K2R w KQk -" fen_key != assert
+original "r3k2r/8/8/8/8/8/8/R3K1R1 w KQkq -" fen_key != assert
+original "R3k2r/8/8/8/8/8/8/r3K2R w KQkq -" fen_key != assert
+"4k3/8/8/2pP4/8/8/8/4K3 w - c6" fen_key "4k3/8/8/2pP4/8/8/8/4K3 w - -" fen_key != assert
+
+; The table keeps the deeper of two results for one position
+clear_table
+game Game.moves 0 Array.& let any_move
+original find_entry NULL = assert
+original any_move -25 EXACT_SCORE 3 store_entry
+original any_move 40 EXACT_SCORE 2 store_entry
+original find_entry Entry.score ?? int64 -25 = assert
+original any_move 40 EXACT_SCORE 4 store_entry
+original find_entry Entry.score ?? int64 40 = assert
+
+; A mate in two that comes from the table is still three plies away, and one ply away after two moves
+"7k/8/8/8/8/8/R7/1R4K1 w - -" let ladder
+game ladder Game.load
+search game 5 run_depth
+search Search.score ?? MATE_SCORE 3 - = assert
+search game Search.run
+search Search.score ?? MATE_SCORE 3 - = assert
+game search Search.best Game.play
+game game Game.moves 0 Array.& Game.play
+search game Search.run
+search Search.score ?? MATE_SCORE 1 - = assert
 
 ; Stopping at any point leaves a legal move and restores the line
 func check_node_limit fen string nodes int64 : in

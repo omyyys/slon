@@ -57,7 +57,7 @@ func add_pawn_moves moves ptr@Array@Move targets Bitboard step int64 : in
     end
 end
 
-func pawn_moves position ptr@Position moves ptr@Array@Move : in
+func pawn_pushes position ptr@Position moves ptr@Array@Move targets Bitboard : in
     position Position.white_to_move ?? let white
     position 'p' white pieces let pawns
     position occupied_squares ~ let empty
@@ -69,8 +69,14 @@ func pawn_moves position ptr@Position moves ptr@Array@Move : in
     ahead empty & let single_steps
     single_steps after_first_step & white pawns_forward empty & let double_steps
 
-    moves single_steps forward add_pawn_moves
-    moves double_steps forward 2 * add_pawn_moves
+    moves single_steps targets & forward add_pawn_moves
+    moves double_steps targets & forward 2 * add_pawn_moves
+end
+
+func pawn_captures position ptr@Position moves ptr@Array@Move : in
+    position Position.white_to_move ?? let white
+    position 'p' white pieces white pawns_forward let ahead
+    if white then 8 else -8 end let forward
 
     position white ! colour_board ?? let capturable
     position Position.en_passant ?? let en_passant
@@ -88,20 +94,19 @@ func piece_attacks kind char square int64 occupied Bitboard : Bitboard in
     else square king_attacks end
 end
 
-func piece_moves position ptr@Position moves ptr@Array@Move kind char : in
+func piece_moves position ptr@Position moves ptr@Array@Move kind char targets Bitboard : in
     position Position.white_to_move ?? let white
     position occupied_squares let occupied
-    position white colour_board ?? let own
     position kind white pieces let remaining
 
     while remaining any? do
         remaining lowest_square let from
-        moves from kind from occupied piece_attacks own ~ & add_moves
+        moves from kind from occupied piece_attacks targets & add_moves
         remaining without_lowest let remaining
     end
 end
 
-; Whether the king lands in check is left to legal_moves
+; Whether the king lands in check is left to add_legal_moves
 func castling_moves position ptr@Position moves ptr@Array@Move : in
     position Position.white_to_move ?? let white
     position Position.castling ?? let rights
@@ -131,16 +136,8 @@ func castling_moves position ptr@Position moves ptr@Array@Move : in
     end
 end
 
-func legal_moves position ptr@Position moves ptr@Array@Move : in
+func add_legal_moves position ptr@Position moves ptr@Array@Move candidates ptr@Array@Move : in
     position Position.white_to_move ?? let white
-    moves Array.clear
-
-    var candidates Array@Move
-
-    position candidates pawn_moves
-    for "nbrqk" 5 kind do position candidates kind piece_moves end
-    position candidates castling_moves
-
     var next Position
 
     for 0 candidates Array.len i do
@@ -149,6 +146,34 @@ func legal_moves position ptr@Position moves ptr@Array@Move : in
         next move play_move
         if next white in_check? ! then moves move 1 Array.append end
     end
+end
 
+func legal_moves position ptr@Position moves ptr@Array@Move : in
+    position position Position.white_to_move ?? colour_board ?? ~ let targets
+    moves Array.clear
+
+    var candidates Array@Move
+
+    position candidates targets pawn_pushes
+    position candidates pawn_captures
+    for "nbrqk" 5 kind do position candidates kind targets piece_moves end
+    position candidates castling_moves
+
+    position moves candidates add_legal_moves
+    candidates Array.free
+end
+
+; Includes every promotion, because it wins material like a capture
+func legal_captures position ptr@Position moves ptr@Array@Move : in
+    position position Position.white_to_move ?? ! colour_board ?? let targets
+    moves Array.clear
+
+    var candidates Array@Move
+
+    position candidates RANK_1 RANK_8 | pawn_pushes
+    position candidates pawn_captures
+    for "nbrqk" 5 kind do position candidates kind targets piece_moves end
+
+    position moves candidates add_legal_moves
     candidates Array.free
 end

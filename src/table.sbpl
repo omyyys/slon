@@ -1,0 +1,56 @@
+include "hash.sbpl"
+
+; A power of two, so that the low bits of a key select an entry
+const TABLE_SIZE 1 20 <<
+
+; Alpha-beta often only proves that the score is at least or at most some value
+const EXACT_SCORE 'e'
+const LOWER_BOUND 'l'
+const UPPER_BOUND 'u'
+
+; What an earlier search found out about a position
+struct Entry in
+    key uint64
+    score int32
+    from uint8
+    to uint8
+    promotion char
+    depth int8
+    bound char
+end
+
+private declare entries Entry TABLE_SIZE
+
+func clear_table : in
+    entries 0 sizeof@Entry TABLE_SIZE * memset
+end
+
+private func table_entry key uint64 : ptr@Entry in
+    entries key TABLE_SIZE 1 - uint64 & int64 +
+end
+
+; Returns NULL if the position is not in the table
+func find_entry key uint64 : ptr@Entry in
+    key table_entry let entry
+    if entry Entry.key ?? key = then entry else NULL ptr@Entry end
+end
+
+; Replaces any other position, but keeps a deeper result for the same one
+func store_entry key uint64 move ptr@Move score int64 bound char depth int64 : in
+    key table_entry let entry
+    if entry Entry.key ?? key = entry Entry.depth ?? int64 depth > && then return end
+
+    entry Entry.key key !!
+    entry Entry.score score int32 !!
+    entry Entry.from move Move.from ?? uint8 !!
+    entry Entry.to move Move.to ?? uint8 !!
+    entry Entry.promotion move Move.promotion ?? !!
+    entry Entry.depth depth int8 !!
+    entry Entry.bound bound !!
+end
+
+func entry_move? entry ptr@Entry move ptr@Move : bool in
+    entry Entry.from ?? int64 move Move.from ?? =
+    entry Entry.to ?? int64 move Move.to ?? = &&
+    entry Entry.promotion ?? move Move.promotion ?? = &&
+end

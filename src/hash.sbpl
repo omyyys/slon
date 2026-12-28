@@ -1,0 +1,57 @@
+include "position.sbpl"
+
+; Zobrist hashing. Every fact about a position has a random key, and the key of the position combines them with ^
+private declare piece_keys uint64 KIND_COUNT 2 * BOARD_SIZE *
+private declare castling_keys uint64 ALL_CASTLING 1 +
+private declare en_passant_keys uint64 BOARD_SIZE
+private var black_to_move_key uint64
+
+; Always the same sequence, so that searches can be repeated
+private var random_state uint64
+random_state 0x9e3779b97f4a7c15 uint64 !!
+
+; xorshift64*
+private func random_key : uint64 in
+    random_state ?? let x
+    x x 12 >> ^ let x
+    x x 25 << ^ let x
+    x x 27 >> ^ let x
+    random_state x !!
+    x 0x2545f4914f6cdd1d uint64 *
+end
+
+private func fill_keys keys ptr@uint64 count int64 : in
+    for keys keys count + key do key random_key !! end
+end
+
+piece_keys KIND_COUNT 2 * BOARD_SIZE * fill_keys
+castling_keys ALL_CASTLING 1 + fill_keys
+en_passant_keys BOARD_SIZE fill_keys
+black_to_move_key 1 fill_keys
+
+private func pieces_key keys ptr@uint64 board Bitboard : uint64 in
+    0 uint64 let key
+
+    while board any? do
+        key keys board lowest_square + ?? ^ let key
+        board without_lowest let board
+    end
+
+    key
+end
+
+func position_key position ptr@Position : uint64 in
+    castling_keys position Position.castling ?? + ?? let key
+    piece_keys let keys
+
+    for PIECE_KINDS KIND_COUNT kind do
+        key keys position kind true pieces pieces_key ^ let key
+        keys BOARD_SIZE + let keys
+        key keys position kind false pieces pieces_key ^ let key
+        keys BOARD_SIZE + let keys
+    end
+
+    position Position.en_passant ?? let en_passant
+    if en_passant NO_SQUARE != then key en_passant_keys en_passant + ?? ^ let key end
+    if position Position.white_to_move ?? then key else key black_to_move_key ?? ^ end
+end

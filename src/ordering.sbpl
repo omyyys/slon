@@ -1,5 +1,6 @@
 include "moves.sbpl"
 include "evaluate.sbpl"
+include "table.sbpl"
 
 func swap_moves a ptr@Move b ptr@Move : in
     var saved Move
@@ -23,9 +24,9 @@ func move_priority position ptr@Position move ptr@Move : int64 in
     gain 10 * position move Move.from ?? kind_at kind_value -
 end
 
-; Alpha-beta skips more of the tree when strong moves are searched first.
-; Returns the number of captures and promotions, which come before all other moves.
-func order_moves position ptr@Position moves ptr@Array@Move : int64 in
+; Alpha-beta skips more of the tree when strong moves are searched first,
+; so captures and promotions come before all other moves
+func order_moves position ptr@Position moves ptr@Array@Move : in
     0 let sorted
 
     for 0 moves Array.len i do
@@ -46,8 +47,6 @@ func order_moves position ptr@Position moves ptr@Array@Move : int64 in
             sorted 1 + let sorted
         end
     end
-
-    sorted
 end
 
 ; Shifts the moves before it back by one, so they keep their order
@@ -55,5 +54,15 @@ func bring_to_front moves ptr@Array@Move index int64 : in
     while index 0 > do
         moves index Array.& moves index 1 - Array.& swap_moves
         index 1 - let index
+    end
+end
+
+; The best move of an earlier search is the most likely to be the best again
+func put_table_move_first moves ptr@Array@Move entry ptr@Entry : in
+    for 0 moves Array.len i do
+        if entry moves i Array.& entry_move? then
+            moves i bring_to_front
+            return
+        end
     end
 end
