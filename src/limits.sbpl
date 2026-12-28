@@ -1,0 +1,24 @@
+include "prelude.sbpl"
+
+private const MONOTONIC_CLOCK 1
+private const NANOSECONDS_PER_MILLISECOND 1000000
+
+; Zero means no limit
+struct Limits in
+    depth int64
+    nodes int64
+    milliseconds int64
+end
+
+func Limits.clear limits ptr@Limits : in
+    limits Limits.depth 0 !!
+    limits Limits.nodes 0 !!
+    limits Limits.milliseconds 0 !!
+end
+
+; Only the difference between two calls means anything
+func milliseconds_now : int64 in
+    var now Timespec
+    MONOTONIC_CLOCK now sys_clock_gettime drop
+    now Timespec.tv_sec ?? 1000 * now Timespec.tv_nsec ?? NANOSECONDS_PER_MILLISECOND / +
+end

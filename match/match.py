@@ -4,6 +4,9 @@ A version is an executable, a folder with the sources, or a git revision.
 For example, to compare the last commit with the current changes:
 
     python3 match/match.py HEAD .
+
+Both versions may search the same number of positions for each move, which keeps the results repeatable.
+Use --time instead to include the effect of a change in speed.
 """
 
 import argparse
@@ -23,6 +26,7 @@ from stats import elo, estimate
 
 OPENINGS = Path(__file__).with_name("openings.txt")
 RANDOM_PLIES = 2
+DEFAULT_NODES = 10000
 FEW_PAIRS = 30
 
 OLD, NEW = 0, 1
@@ -64,13 +68,14 @@ def read_openings():
     return openings
 
 
-def check_engine(binary, label, timeout):
-    engine = Engine(binary, timeout)
+def check_engine(binary, label, options):
+    engine = Engine(binary, options.timeout, options.go)
     try:
         engine.start()
         engine.choose_move()
     except EngineError as error:
-        raise MatchError(f"{label} {error}")
+        hint = "" if options.go == "go" else ", --no-limit is for versions without limits"
+        raise MatchError(f"{label} {error}{hint}")
     finally:
         engine.close()
 
@@ -131,7 +136,7 @@ def play_game(binaries, pair, opening, white, options):
 
     try:
         for binary in binaries:
-            engines.append(Engine(binary, options.timeout))
+            engines.append(Engine(binary, options.timeout, options.go))
 
         for side, engine in enumerate(engines):
             try:
@@ -307,6 +312,12 @@ def parse_options():
                         help="number of games, two for each opening (default: 100)")
     parser.add_argument("-j", "--jobs", type=positive(int), default=max(1, (os.cpu_count() or 1) // 2),
                         help="games to play at the same time (default: half of the processors)")
+    limit = parser.add_mutually_exclusive_group()
+    limit.add_argument("--nodes", type=positive(int), default=DEFAULT_NODES,
+                       help=f"positions each version may search for a move (default: {DEFAULT_NODES})")
+    limit.add_argument("--time", type=positive(int), metavar="MS", help="milliseconds for each move instead")
+    limit.add_argument("--no-limit", action="store_true",
+                       help="let each version use its own default, for versions without limits")
     parser.add_argument("--max-moves", type=positive(int), default=200,
                         help="call a game a draw after this many moves by each side (default: 200)")
     parser.add_argument("--timeout", type=positive(float), default=60,
@@ -317,6 +328,13 @@ def parse_options():
 
     if options.games % 2:
         parser.error("--games must be even, because each opening is played with both colours")
+    if options.no_limit:
+        options.go, options.limit = "go", "the default of each version"
+    elif options.time:
+        options.go, options.limit = f"go time {options.time}", f"{options.time} ms for each move"
+    else:
+        options.go, options.limit = f"go nodes {options.nodes}", f"{options.nodes} positions for each move"
+
     if options.save and not options.save.parent.is_dir():
         parser.error(f"no such folder: {options.save.parent}")
     return options
@@ -339,10 +357,10 @@ def main():
             options.labels = [f"old, {prepared[OLD][1]}", f"new, {prepared[NEW][1]}"]
 
             status("")
-            print(f"\n  old:  {prepared[OLD][1]}\n  new:  {prepared[NEW][1]}\n", flush=True)
+            print(f"\n  old:   {prepared[OLD][1]}\n  new:   {prepared[NEW][1]}\n  limit: {options.limit}\n", flush=True)
 
             for binary, label in zip(binaries, options.labels):
-                check_engine(binary, label, options.timeout)
+                check_engine(binary, label, options)
 
             openings = choose_openings(options.games // 2, options.seed, binaries[OLD], options.timeout)
             games = play_match(binaries, openings, options, status)

@@ -49,3 +49,11 @@ func order_moves position ptr@Position moves ptr@Array@Move : int64 in
 
     sorted
 end
+
+; Shifts the moves before it back by one, so they keep their order
+func bring_to_front moves ptr@Array@Move index int64 : in
+    while index 0 > do
+        moves index Array.& moves index 1 - Array.& swap_moves
+        index 1 - let index
+    end
+end

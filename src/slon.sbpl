@@ -2,7 +2,7 @@ include "game.sbpl"
 include "notation.sbpl"
 include "search.sbpl"
 
-const SEARCH_DEPTH 4
+const DEFAULT_MILLISECONDS 1000
 
 func print_position position ptr@Position : in
     '\n' putchar
@@ -77,12 +77,36 @@ func read_move game ptr@Game input string : ptr@Move in
     NULL ptr@Move
 end
 
+; Reads "time 500", "nodes 10000" or "depth 4". Nothing at all stands for the default time.
+func read_limits limits ptr@Limits text string : bool in
+    limits Limits.clear
+
+    if text "" streq? then
+        limits Limits.milliseconds DEFAULT_MILLISECONDS !!
+        true return
+    end
+
+    text ' ' strsplit_once try_stoi let amount valid
+    if valid ! amount 0 <= || then false return end
+
+    if text "time" streq? then limits Limits.milliseconds amount !!
+    elif text "nodes" streq? then limits Limits.nodes amount !!
+    elif text "depth" streq? then limits Limits.depth amount !!
+    else false return end
+
+    true
+end
+
 func choose_move search ptr@Search game ptr@Game : ptr@Move in
     declare text char MOVE_TEXT_SIZE
 
-    search game SEARCH_DEPTH Search.run
+    search game Search.run
     text search Search.best write_move
     "slon plays " prints text puts
+
+    "depth " prints search Search.depth ?? printi64
+    ", " prints search Search.nodes ?? printi64
+    " positions, " prints search Search.elapsed printi64 " ms" puts
 
     search Search.best
 end
@@ -117,7 +141,19 @@ func repl : in
             continue
         end
 
-        if input "go" streq? then search game choose_move else game input read_move end let move
+        if input "go" streq? input "go " strprefix? || then
+            input 2 + let limits
+            limits strtrim
+
+            if search Search.limits limits read_limits ! then
+                "Use go, go time MILLISECONDS, go nodes COUNT or go depth COUNT" puts
+                continue
+            end
+
+            search game choose_move
+        else
+            game input read_move
+        end let move
 
         if move NULL = then
             "Illegal move: " prints input puts

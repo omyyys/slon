@@ -64,8 +64,9 @@ def prepare(version, folder):
 
 
 class Engine:
-    def __init__(self, binary, timeout):
+    def __init__(self, binary, timeout, go="go"):
         self.timeout = timeout
+        self.go = go
         self.finished = False
         self.thinking = 0
         self.moves = 0
@@ -129,14 +130,14 @@ class Engine:
 
     def choose_move(self):
         start = time.perf_counter()
-        reply = self.send("go")
+        reply = self.send(self.go)
         self.thinking += time.perf_counter() - start
         self.moves += 1
 
         for line in reply.splitlines():
             if line.startswith("slon plays "):
                 return line.split()[2], find_result(reply)
-        raise EngineError("did not answer 'go' with a move")
+        raise EngineError(f"did not answer '{self.go}' with a move")
 
 
 # The last line of a finished game reads like "Checkmate, 1-0"

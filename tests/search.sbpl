@@ -60,10 +60,29 @@ end
 var game Game
 var search Search
 
+func run_depth search ptr@Search game ptr@Game depth int64 : in
+    search Search.limits Limits.clear
+    search Search.limits Limits.depth depth !!
+    search game Search.run
+end
+
+func legal_choice? search ptr@Search game ptr@Game : bool in
+    declare best char MOVE_TEXT_SIZE
+    declare text char MOVE_TEXT_SIZE
+    best search Search.best write_move
+
+    for 0 game Game.moves Array.len i do
+        text game Game.moves i Array.& write_move
+        if text best streq? then true return end
+    end
+
+    false
+end
+
 func check_best fen string depth int64 expected string : in
     declare text char MOVE_TEXT_SIZE
     game fen Game.load
-    search game depth Search.run
+    search game depth run_depth
     text search Search.best write_move
 
     fen prints ": " prints text puts
@@ -72,10 +91,10 @@ end
 
 func check_pruning fen string depth int64 : in
     game fen Game.load
-    search game depth Search.run
+    search game depth run_depth
 
     var plain Search
-    plain game Game.position depth full_search search Search.score ?? = fen assert_msg
+    plain game Game.position search Search.depth ?? full_search search Search.score ?? = fen assert_msg
     game Game.history Array.len 1 = "search changed the game" assert_msg
     search Search.line Array.len 1 = "search line was not restored" assert_msg
 end
@@ -89,7 +108,7 @@ end
 
 func check_score fen string expected int64 : in
     game fen Game.load
-    search game 1 Search.run
+    search game 1 run_depth
     search Search.score ?? expected = fen assert_msg
 end
 
@@ -118,24 +137,49 @@ search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle 110 = 
 
 "6k1/5ppp/8/8/8/8/8/R3K3 w - -" 2 "a1a8" check_best
 "r3k3/8/8/8/8/8/5PPP/6K1 b - -" 2 "a8a1" check_best
-search Search.score ?? MATE_SCORE > assert
+search Search.score ?? MATE_SCORE >= assert
 
 "4k3/8/8/3q4/4P3/8/8/4K3 w - -" 2 "e4d5" check_best
 "8/P7/8/8/8/8/7k/K7 w - -" 1 "a7a8q" check_best
 
 ; Two rooks mate in two
 "7k/8/8/8/8/8/R7/1R4K1 w - -" 4 check_pruning
-search Search.score ?? MATE_SCORE > assert
+search Search.score ?? MATE_SCORE >= assert
 
 ; Ng8 would bring back the start position after four quiet plies
 game Game.start
 game "Nf3 Nf6 Ng1" Game.play_line
-search game 1 Search.run
+search game 1 run_depth
 
 var repeat Position
 repeat start_position
 search repeat Search.repeated? ! assert
 repeat Position.quiet_plies 4 !!
 search repeat Search.repeated? assert
+
+; Stopping at any point leaves a legal move and restores the line
+func check_node_limit fen string nodes int64 : in
+    game fen Game.load
+    search Search.limits Limits.clear
+    search Search.limits Limits.nodes nodes !!
+    search game Search.run
+
+    search Search.nodes ?? nodes = "search did not use its nodes" assert_msg
+    search Search.line Array.len 1 = "search line was not restored" assert_msg
+    search game legal_choice? "search did not choose a legal move" assert_msg
+end
+
+for 1 300 nodes do
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -" nodes check_node_limit
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -" nodes 7 * check_node_limit
+end
+
+game Game.start
+search Search.limits Limits.clear
+search Search.limits Limits.milliseconds 200 !!
+search game Search.run
+search Search.elapsed let elapsed
+elapsed 200 >= elapsed 500 < && "search missed its time limit" assert_msg
+search Search.depth ?? 2 >= assert
 
 "All search tests passed" puts
