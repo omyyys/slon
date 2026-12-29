@@ -12,7 +12,8 @@ end
 func place_piece position ptr@Position square int64 kind char white bool : in
     square kind white piece_index let index
     position index toggle_piece_key
-    position Position.piece_score dup ?? piece_scores index int64?? + !!
+    position Position.middlegame dup ?? middlegame_scores index int64?? + !!
+    position Position.endgame dup ?? endgame_scores index int64?? + !!
     position Position.phase dup ?? phase_weights kind int64 int64?? + !!
     position kind kind_board square add_square
     position white colour_board square add_square
@@ -21,7 +22,8 @@ end
 func remove_piece position ptr@Position square int64 kind char white bool : in
     square kind white piece_index let index
     position index toggle_piece_key
-    position Position.piece_score dup ?? piece_scores index int64?? - !!
+    position Position.middlegame dup ?? middlegame_scores index int64?? - !!
+    position Position.endgame dup ?? endgame_scores index int64?? - !!
     position Position.phase dup ?? phase_weights kind int64 int64?? - !!
     position kind kind_board square remove_square
     position white colour_board square remove_square

@@ -63,21 +63,25 @@ func full_search search ptr@Search position ptr@Position depth int64 : int64 in
     best
 end
 
-func count_piece_score position ptr@Position white bool : int64 in
-    0 let score
+func count_piece_scores position ptr@Position white bool : int64 int64 in
+    0 0 let middle ending
 
-    for "pnbrq" 5 kind do
+    for PIECE_KINDS KIND_COUNT kind do
         position kind white pieces let board
-        score board count_squares kind kind_value * +
-        board kind kind_squares white square_score + let score
+        board count_squares let count
+        kind kind_squares let mg eg
+        middle count kind kind_value * + board mg white square_score + let middle
+        ending count kind endgame_value * + board eg white square_score + let ending
     end
 
-    score
+    middle ending
 end
 
 func check_piece_score position ptr@Position : in
-    position true count_piece_score position false count_piece_score -
-    position Position.piece_score ?? = "incremental piece score mismatch" assert_msg
+    position true count_piece_scores let white end_white
+    position false count_piece_scores let black end_black
+    white black - position Position.middlegame ?? = "middlegame score mismatch" assert_msg
+    end_white end_black - position Position.endgame ?? = "endgame score mismatch" assert_msg
 
     position Position.knights ?? position Position.bishops ?? | count_squares
     position Position.rooks ?? count_squares 2 * +
@@ -270,6 +274,14 @@ func evaluate_fen fen string : int64 in
     position evaluate
 end
 
+120 -72 FULL_PHASE tapered_score 120 = assert
+120 -72 0 tapered_score -72 = assert
+120 -72 FULL_PHASE 2 / tapered_score 24 = assert
+120 -72 FULL_PHASE 4 / tapered_score -24 = assert
+
+"4k3/8/8/8/4P3/8/8/4K3 w - -" evaluate_fen 142 = assert
+"r3k2r/8/8/8/4P3/8/8/R3K2R w KQkq -" evaluate_fen 141 = assert
+
 func check_promotion_phase : in
     game "1nbqkbnr/Pppppppp/8/8/8/8/1PPPPPPP/RNBQKBNR w KQk -" Game.load assert
     game "a8=Q" Game.play_line
@@ -312,8 +324,8 @@ for [
     "8/5k2/8/8/3P4/8/8/K7 b - -"
 ] fen do fen check_colours end
 
-"4k3/8/8/8/8/8/8/N3K3 w - -" evaluate_fen 262 = assert
-"4k3/8/8/8/3N4/8/8/4K3 w - -" evaluate_fen 356 = assert
+"4k3/8/8/8/8/8/8/N3K3 w - -" evaluate_fen 252 = assert
+"4k3/8/8/8/3N4/8/8/4K3 w - -" evaluate_fen 341 = assert
 
 ; Expects the squares of the passed, doubled and isolated pawns of one side
 func check_pawns fen string white bool passed Bitboard doubled Bitboard isolated Bitboard : in
@@ -344,23 +356,24 @@ edges false FILE_A RANK_7 & EMPTY_BOARD FILE_A RANK_7 & check_pawns
 "4k3/8/8/8/8/8/P6P/4K3 w - -" evaluate_fen "4k3/8/8/8/8/P7/P7/4K3 w - -" evaluate_fen > assert
 
 ; Expects the mobility and the danger to the other king
-func check_activity fen string white bool mobility int64 danger int64 : in
+func check_activity fen string white bool mobility int64 end_mobility int64 danger int64 : in
     var position Position
     position fen read_fen assert
-    position white activity_scores let found_mobility found_danger
+    position white activity_scores let found_mobility found_end_mobility found_danger
     found_mobility mobility = "mobility" assert_msg
+    found_end_mobility end_mobility = "endgame mobility" assert_msg
     found_danger danger = "danger" assert_msg
 end
 
 ; The knight reaches eight squares, but not the ones with its own pawn or guarded by an enemy pawn
-"4k3/8/8/8/3N4/8/8/4K3 w - -" true 16 0 check_activity
-"4k3/8/8/8/3N4/5P2/8/4K3 w - -" true 12 0 check_activity
-"4k3/8/6p1/8/3N4/8/8/4K3 w - -" true 12 0 check_activity
-"4k3/8/8/4P3/3B4/8/8/4K3 w - -" true 12 0 check_activity
+"4k3/8/8/8/3N4/8/8/4K3 w - -" true 16 16 0 check_activity
+"4k3/8/8/8/3N4/5P2/8/4K3 w - -" true 12 12 0 check_activity
+"4k3/8/6p1/8/3N4/8/8/4K3 w - -" true 12 12 0 check_activity
+"4k3/8/8/4P3/3B4/8/8/4K3 w - -" true 12 12 0 check_activity
 
 ; The queen is no danger alone, but the knight attacks g7 as well
-"6k1/8/8/6Q1/8/8/8/K7 b - -" true 10 0 check_activity
-"6k1/8/8/5NQ1/8/8/8/K7 b - -" true 20 6 check_activity
+"6k1/8/8/6Q1/8/8/8/K7 b - -" true 10 20 0 check_activity
+"6k1/8/8/5NQ1/8/8/8/K7 b - -" true 20 24 6 check_activity
 2 1000 king_danger MAX_DANGER = assert
 1 1000 king_danger 0 = assert
 

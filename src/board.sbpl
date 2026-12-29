@@ -42,7 +42,8 @@ struct Position in
     en_passant int64
     quiet_plies int64
     key uint64
-    piece_score int64
+    middlegame int64
+    endgame int64
     phase int64
 end
 

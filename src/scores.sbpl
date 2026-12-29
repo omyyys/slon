@@ -63,6 +63,84 @@ const QUEEN_VALUE 900
     -20 -10 -10  -5  -5 -10 -10 -20
 ] drop let queen_squares
 
+[
+      0   0   0   0   0   0   0   0
+     75  75  70  70  70  70  75  75
+     40  40  35  35  35  35  40  40
+     20  20  18  18  18  18  20  20
+     10  10  10  12  12  10  10  10
+      5   5   5   5   5   5   5   5
+      0   0   0   0   0   0   0   0
+      0   0   0   0   0   0   0   0
+] drop let pawn_endgame_squares
+
+[
+    -45 -30 -20 -15 -15 -20 -30 -45
+    -30 -15  -5   0   0  -5 -15 -30
+    -20  -5   8  12  12   8  -5 -20
+    -15   0  12  20  20  12   0 -15
+    -15   0  12  20  20  12   0 -15
+    -20  -5   8  12  12   8  -5 -20
+    -30 -15  -5   0   0  -5 -15 -30
+    -45 -30 -20 -15 -15 -20 -30 -45
+] drop let knight_endgame_squares
+
+[
+    -15 -10  -5  -5  -5  -5 -10 -15
+    -10   0   0   5   5   0   0 -10
+     -5   0   5  10  10   5   0  -5
+     -5   5  10  15  15  10   5  -5
+     -5   5  10  15  15  10   5  -5
+     -5   0   5  10  10   5   0  -5
+    -10   0   0   5   5   0   0 -10
+    -15 -10  -5  -5  -5  -5 -10 -15
+] drop let bishop_endgame_squares
+
+[
+      5   5   5  10  10   5   5   5
+     15  15  15  20  20  15  15  15
+      5   5   5  10  10   5   5   5
+      0   0   5   5   5   5   0   0
+      0   0   5   5   5   5   0   0
+     -5   0   0   5   5   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5  -5   0   0   0   0  -5  -5
+] drop let rook_endgame_squares
+
+[
+    -20 -15 -10  -5  -5 -10 -15 -20
+    -15  -5   0   5   5   0  -5 -15
+    -10   0  10  15  15  10   0 -10
+     -5   5  15  20  20  15   5  -5
+     -5   5  15  20  20  15   5  -5
+    -10   0  10  15  15  10   0 -10
+    -15  -5   0   5   5   0  -5 -15
+    -20 -15 -10  -5  -5 -10 -15 -20
+] drop let queen_endgame_squares
+
+; The king hides while there are pieces to attack it, and joins in once they are gone
+[
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -20 -30 -30 -40 -40 -30 -30 -20
+    -10 -20 -20 -20 -20 -20 -20 -10
+     20  20   0   0   0   0  20  20
+     20  30  10   0   0  10  30  20
+] drop let king_squares
+
+[
+    -50 -40 -30 -20 -20 -30 -40 -50
+    -30 -20 -10   0   0 -10 -20 -30
+    -30 -10  20  30  30  20 -10 -30
+    -30 -10  30  40  40  30 -10 -30
+    -30 -10  30  40  40  30 -10 -30
+    -30 -10  20  30  30  20 -10 -30
+    -30 -30   0   0   0   0 -30 -30
+    -50 -30 -30 -30 -30 -30 -30 -50
+] drop let king_endgame_squares
+
 func kind_value kind char : int64 in
     if kind 'p' = then PAWN_VALUE
     elif kind 'n' = then KNIGHT_VALUE
@@ -72,25 +150,41 @@ func kind_value kind char : int64 in
     else 0 end
 end
 
-func kind_squares kind char : ptr@int64 in
-    if kind 'p' = then pawn_squares
-    elif kind 'n' = then knight_squares
-    elif kind 'b' = then bishop_squares
-    elif kind 'r' = then rook_squares
-    else queen_squares end
+func endgame_value kind char : int64 in
+    if kind 'p' = then 115
+    elif kind 'n' = then 305
+    elif kind 'b' = then 335
+    elif kind 'r' = then 525
+    elif kind 'q' = then 930
+    else 0 end
 end
 
-; Material and placement from White's point of view. The king depends on the current phase.
-declare piece_scores int64 KIND_COUNT 2 * BOARD_SIZE *
+func kind_squares kind char : ptr@int64 ptr@int64 in
+    if kind 'p' = then pawn_squares pawn_endgame_squares
+    elif kind 'n' = then knight_squares knight_endgame_squares
+    elif kind 'b' = then bishop_squares bishop_endgame_squares
+    elif kind 'r' = then rook_squares rook_endgame_squares
+    elif kind 'q' = then queen_squares queen_endgame_squares
+    else king_squares king_endgame_squares end
+end
+
+; Material and placement from White's point of view.
+declare middlegame_scores int64 KIND_COUNT 2 * BOARD_SIZE *
+declare endgame_scores int64 KIND_COUNT 2 * BOARD_SIZE *
 declare phase_weights int64 256
 
-for "pnbrq" 5 kind do
-    kind kind_squares let squares
+private func fill_scores scores ptr@int64 kind char value int64 squares ptr@int64 : in
     for 0 BOARD_SIZE square do
-        kind kind_value squares square int64?? + let score
-        piece_scores square A8 ^ kind true piece_index score int64$$
-        piece_scores square kind false piece_index score neg int64$$
+        value squares square int64?? + let score
+        scores square A8 ^ kind true piece_index score int64$$
+        scores square kind false piece_index score neg int64$$
     end
+end
+
+for PIECE_KINDS KIND_COUNT kind do
+    kind kind_squares let middle ending
+    middlegame_scores kind kind kind_value middle fill_scores
+    endgame_scores kind kind endgame_value ending fill_scores
 end
 
 phase_weights 'n' int64 1 int64$$

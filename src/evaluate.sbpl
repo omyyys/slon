@@ -24,29 +24,6 @@ const FULL_PHASE 24
       0   0   0   0   0   0   0   0
 ] drop let passed_squares
 
-; The king hides while there are pieces to attack it, and joins in once they are gone
-[
-    -30 -40 -40 -50 -50 -40 -40 -30
-    -30 -40 -40 -50 -50 -40 -40 -30
-    -30 -40 -40 -50 -50 -40 -40 -30
-    -30 -40 -40 -50 -50 -40 -40 -30
-    -20 -30 -30 -40 -40 -30 -30 -20
-    -10 -20 -20 -20 -20 -20 -20 -10
-     20  20   0   0   0   0  20  20
-     20  30  10   0   0  10  30  20
-] drop let king_squares
-
-[
-    -50 -40 -30 -20 -20 -30 -40 -50
-    -30 -20 -10   0   0 -10 -20 -30
-    -30 -10  20  30  30  20 -10 -30
-    -30 -10  30  40  40  30 -10 -30
-    -30 -10  30  40  40  30 -10 -30
-    -30 -10  20  30  30  20 -10 -30
-    -30 -30   0   0   0   0 -30 -30
-    -50 -30 -30 -30 -30 -30 -30 -50
-] drop let king_endgame_squares
-
 func square_score board Bitboard squares ptr@int64 white bool : int64 in
     if white then A8 else A1 end let flip
     0 let score
@@ -59,14 +36,17 @@ func square_score board Bitboard squares ptr@int64 white bool : int64 in
     score
 end
 
-func pawn_structure_score position ptr@Position white bool : int64 in
+func pawn_structure_scores position ptr@Position white bool : int64 int64 in
     position 'p' white pieces position 'p' white ! pieces let pawns enemies
     pawns white doubled_pawns let doubled
     pawns enemies white passed_pawns doubled ~ & let passed
 
-    passed passed_squares white square_score
-    doubled count_squares DOUBLED_PENALTY * -
-    pawns isolated_pawns count_squares ISOLATED_PENALTY * -
+    passed passed_squares white square_score let bonus
+    doubled count_squares let doubled_count
+    pawns isolated_pawns count_squares let isolated
+
+    bonus doubled_count DOUBLED_PENALTY * - isolated ISOLATED_PENALTY * -
+    bonus 5 * 4 / doubled_count 12 * - isolated 10 * -
 end
 
 ; Falls from FULL_PHASE to zero as the pieces are exchanged
@@ -75,21 +55,16 @@ func game_phase position ptr@Position : int64 in
     if phase FULL_PHASE > then FULL_PHASE else phase end
 end
 
-func king_score position ptr@Position white bool phase int64 : int64 in
-    position white king_square let square
-    if white then square A8 ^ let square end
-
-    king_squares square int64?? phase *
-    king_endgame_squares square int64?? FULL_PHASE phase - * +
-    FULL_PHASE /
+func tapered_score middle int64 ending int64 phase int64 : int64 in
+    middle phase * ending FULL_PHASE phase - * + FULL_PHASE /
 end
 
-; What a piece gains for every square it can go to, and how many squares it needs to break even
-func mobility_value kind char : int64 int64 in
-    if kind 'n' = then 4 4
-    elif kind 'b' = then 4 6
-    elif kind 'r' = then 2 7
-    else 1 13 end
+; Middlegame and endgame values per square, then the number of squares to break even.
+func mobility_value kind char : int64 int64 int64 in
+    if kind 'n' = then 4 4 4
+    elif kind 'b' = then 4 4 6
+    elif kind 'r' = then 2 3 7
+    else 1 2 13 end
 end
 
 func attack_weight kind char : int64 in
@@ -105,19 +80,21 @@ func king_danger attackers int64 pressure int64 : int64 in
 end
 
 ; Squares that are taken by the same side or guarded by a pawn do not count as mobility.
-func activity_scores position ptr@Position white bool : int64 int64 in
+func activity_scores position ptr@Position white bool : int64 int64 int64 in
     position occupied_squares let occupied
     position 'p' white ! pieces white ! pawn_attacks position white colour_board ?? | ~ let free
     position white ! king_square king_attacks let king_zone
-    0 0 0 let mobility attackers pressure
+    0 0 0 0 let middle ending attackers pressure
 
     for "nbrq" 4 kind do
         position kind white pieces let remaining
 
         while remaining any? do
             kind remaining lowest_square occupied piece_attacks let attacks
-            kind mobility_value let value usual
-            attacks free & count_squares usual - value * mobility + let mobility
+            kind mobility_value let mg eg usual
+            attacks free & count_squares usual - let extra
+            extra mg * middle + let middle
+            extra eg * ending + let ending
 
             attacks king_zone & let hits
             if hits any? then
@@ -129,7 +106,7 @@ func activity_scores position ptr@Position white bool : int64 int64 in
         end
     end
 
-    mobility attackers pressure king_danger
+    middle ending attackers pressure king_danger
 end
 
 func exposed_files position ptr@Position white bool : int64 in
@@ -138,20 +115,21 @@ func exposed_files position ptr@Position white bool : int64 in
     shelter position 'p' white pieces white ! pawn_paths ~ & count_squares
 end
 
-func side_score position ptr@Position white bool phase int64 : int64 in
-    position white pawn_structure_score
-    position white phase king_score +
+func side_scores position ptr@Position white bool : int64 int64 in
+    position white pawn_structure_scores let pawns end_pawns
+    position white activity_scores let mobility end_mobility danger
 
-    position white activity_scores let mobility danger
-    mobility +
-    danger position white exposed_files EXPOSED_PENALTY * - phase * FULL_PHASE / +
+    pawns mobility + danger + position white exposed_files EXPOSED_PENALTY * -
+    end_pawns end_mobility +
 end
 
 ; Positive when the side to move is better
 func evaluate position ptr@Position : int64 in
-    position Position.white_to_move ?? let white
-    position game_phase let phase
+    position true side_scores let white end_white
+    position false side_scores let black end_black
 
-    position Position.piece_score ?? position true phase side_score + position false phase side_score -
-    if white ! then neg end
+    position Position.middlegame ?? white + black -
+    position Position.endgame ?? end_white + end_black -
+    position game_phase tapered_score
+    if position Position.white_to_move ?? ! then neg end
 end
