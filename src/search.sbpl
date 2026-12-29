@@ -16,6 +16,17 @@ const INFINITE_SCORE 1000000
 const PASS_REDUCTION 2
 const PASS_MIN_DEPTH 3
 
+; Quiet moves after the first few are rarely the best, so they are searched less deeply at first
+const LATE_REDUCTION 2
+const LATE_MIN_DEPTH 3
+const LATE_FIRST_MOVE 4
+
+; Percentages of the target time after which no deeper search starts.
+; It falls by a step for every depth in a row that agreed on the best move.
+const UNSTEADY_PERCENT 100
+const STEADY_STEP 15
+const MOST_STEADY 4
+
 ; Looking at the clock or the input takes a system call, so it only happens once in this many nodes
 const NODES_PER_CHECK 256
 
@@ -192,6 +203,13 @@ func Search.pass_holds? search ptr@Search position ptr@Position depth int64 beta
     score beta >=
 end
 
+; Only for quiet moves. The next position is the one after the move.
+func reducible? position ptr@Position next ptr@Position depth int64 index int64 : bool in
+    if depth LATE_MIN_DEPTH < index LATE_FIRST_MOVE < || then false return end
+    if position position Position.white_to_move ?? in_check? then false return end
+    next next Position.white_to_move ?? in_check? !
+end
+
 ; Negamax with alpha-beta pruning. The score is from the view of the side to move,
 ; and only exact when it lies between alpha and beta.
 func Search.visit search ptr@Search position ptr@Position depth int64 alpha int64 beta int64 : int64 in
@@ -240,7 +258,23 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
 
         next position sizeof@Position memcpy
         next moves i Array.& play_move
-        search next depth 1 - beta neg alpha neg Search.visit neg let score
+
+        if quiet_ordered then position next depth i reducible? else false end let reduce
+        alpha 1 + let score
+
+        if reduce then
+            search next depth 1 - LATE_REDUCTION - alpha neg 1 - alpha neg Search.visit neg let score
+        end
+
+        ; Only asks whether the move beats the best one so far, which is quicker to answer than by how much
+        if i 0 > score alpha > && then
+            search next depth 1 - alpha neg 1 - alpha neg Search.visit neg let score
+        end
+
+        if i 0 = score alpha > score beta < && || then
+            search next depth 1 - beta neg alpha neg Search.visit neg let score
+        end
+
         if search Search.stopped ?? then break end
 
         if score best > then
@@ -277,7 +311,16 @@ func Search.deepen search ptr@Search position ptr@Position moves ptr@Array@Move 
     for 0 moves Array.len i do
         next position sizeof@Position memcpy
         next moves i Array.& play_move
-        search next depth 1 - INFINITE_SCORE neg best neg Search.visit neg let score
+        best 1 + let score
+
+        if i 0 > then
+            search next depth 1 - best neg 1 - best neg Search.visit neg let score
+        end
+
+        if score best > then
+            search next depth 1 - INFINITE_SCORE neg best neg Search.visit neg let score
+        end
+
         if search Search.stopped ?? then return end
 
         if score best > then
@@ -293,6 +336,16 @@ end
 
 func Search.mate_found? search ptr@Search : bool in
     search Search.score ?? abs MATE_SCORE LONGEST_MATE - >=
+end
+
+; Steady is the number of depths in a row that did not change the best move
+func Search.target_reached? search ptr@Search steady int64 : bool in
+    search Search.limits Limits.target ?? let target
+    if target 0 = then false return end
+
+    if steady MOST_STEADY > then MOST_STEADY let steady end
+    UNSTEADY_PERCENT steady STEADY_STEP * - let percent
+    search Search.elapsed 100 * target percent * >=
 end
 
 ; Searches one move deeper at a time until a limit is reached. The game must not be over.
@@ -320,13 +373,21 @@ func Search.run search ptr@Search game ptr@Game : in
     search Search.limits Limits.depth ?? let last_depth
     if last_depth 0 = last_depth MAX_DEPTH > || then MAX_DEPTH let last_depth end
 
+    search Search.limits Limits.target ?? 0 != moves Array.len 1 = && let forced
+    var previous Move
+    0 let steady
+
     for 1 last_depth 1 + depth do
+        previous search Search.best sizeof@Move memcpy
         search position moves depth Search.deepen
         if search Search.stopped ?? then break end
 
         search Search.report ?? let report
         if report NULL != then search report () end
-        if search Search.mate_found? then break end
+        if search Search.mate_found? forced || then break end
+
+        if previous search Search.best same_squares? then steady 1 + else 0 end let steady
+        if search steady Search.target_reached? then break end
     end
 
     moves Array.free

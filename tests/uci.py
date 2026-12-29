@@ -118,11 +118,11 @@ def test_commands_during_search():
 def test_clock():
     with Engine() as engine:
         for command, low, high in (("go movetime 200", 0.19, 0.3),
-                                   ("go wtime 6000 btime 100 winc 0 binc 0", 0.19, 0.3),
-                                   ("go wtime 100 btime 9000 movestogo 1", 0.06, 0.1),
+                                   ("go wtime 6000 btime 100 winc 0 binc 0", 0.05, 0.85),
+                                   ("go wtime 100 btime 9000 movestogo 1", 0.01, 0.1),
                                    ("go wtime 5 btime 9000", 0, 0.03),
                                    ("go wtime -20 btime 9000", 0, 0.03),
-                                   ("go wtime 1000 btime 1 winc 200", 0.17, 0.28)):
+                                   ("go wtime 1000 btime 1 winc 200", 0.05, 0.55)):
             engine.send("position startpos", "isready")
             engine.until("readyok")
             start = time.monotonic()
@@ -135,6 +135,12 @@ def test_clock():
         engine.send("position startpos moves e2e4", "go wtime 60000 btime 300")
         start = time.monotonic()
         engine.until("bestmove")
+        assert time.monotonic() - start < 0.1
+
+        # The only legal move needs no thought
+        engine.send("position fen 6k1/pp3ppp/8/8/3R4/8/5PPP/1r4K1 w - - 0 1", "go wtime 60000 btime 60000")
+        start = time.monotonic()
+        assert engine.until("bestmove")[-1] == "bestmove d4d1"
         assert time.monotonic() - start < 0.1
 
 

@@ -3,9 +3,6 @@ include "notation.sbpl"
 include "fen.sbpl"
 include "input.sbpl"
 
-const MOVES_LEFT 30
-const REPLY_MILLISECONDS 30
-
 private var game Game
 private var search Search
 private var quitting bool
@@ -68,17 +65,6 @@ func print_progress search ptr@Search : in
     " pv " prints text puts
 end
 
-; Spends an even share of the clock and most of the increment, but never the last moments
-func time_for_move remaining int64 increment int64 moves_left int64 : int64 in
-    if moves_left 0 <= then MOVES_LEFT let moves_left end
-
-    remaining moves_left / increment 3 * 4 / + let share
-    remaining REPLY_MILLISECONDS - let most
-
-    if share most > then most let share end
-    if share 1 < then 1 else share end
-end
-
 ; Whatever sets no limit, such as "go infinite", searches until it is told to stop
 func read_go limits ptr@Limits white bool text string : in
     if white then "wtime" "winc" else "btime" "binc" end let time_name increment_name
@@ -116,9 +102,7 @@ func read_go limits ptr@Limits white bool text string : in
         end
     end
 
-    if clock then
-        limits Limits.milliseconds remaining increment moves_left time_for_move !!
-    end
+    if clock then limits remaining increment moves_left Limits.use_clock end
 end
 
 func go text string : in

@@ -418,6 +418,28 @@ end
 "8/8/8/3pK3/2kP4/8/8/8 w - -" 5 check_pruning
 "8/8/8/3pK3/2kP4/8/8/8 b - -" 5 check_pruning
 
+; A quiet move late in the order is the best, so it has to be searched again to the full depth
+"8/8/p4K2/4P3/8/7k/8/4R3 w - -" 4 check_pruning
+
+func reduced? fen string text string depth int64 index int64 : bool in
+    game fen Game.load assert
+    game Game.moves text find_move let move
+    move NULL != text assert_msg
+
+    var next Position
+    next game Game.position sizeof@Position memcpy
+    next move play_move
+    game Game.position next depth index reducible?
+end
+
+"4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH LATE_FIRST_MOVE reduced? assert
+"4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH 1 - LATE_FIRST_MOVE reduced? ! assert
+"4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH LATE_FIRST_MOVE 1 - reduced? ! assert
+
+; Checks and the answers to them are searched to the full depth
+"4k3/8/8/8/8/8/8/R3K3 w - -" "a1a8" 8 20 reduced? ! assert
+"4k3/8/8/8/8/8/8/r3K3 w - -" "e1d2" 8 20 reduced? ! assert
+
 ; A mate in two that comes from the table is still three plies away, and one ply away after two moves
 "7k/8/8/8/8/8/R7/1R4K1 w - -" let ladder
 game ladder Game.load assert
@@ -446,6 +468,45 @@ for 1 300 nodes do
     "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -" nodes check_node_limit
     "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -" nodes 7 * check_node_limit
 end
+
+func check_clock remaining int64 increment int64 moves_left int64 target int64 most int64 : in
+    var limits Limits
+    limits remaining increment moves_left Limits.use_clock
+    limits Limits.target ?? target = "wrong target time" assert_msg
+    limits Limits.milliseconds ?? most = "wrong time limit" assert_msg
+end
+
+60000 0 0 2000 8000 check_clock
+6000 400 0 500 2000 check_clock
+
+; A hard move may not take the time of the moves that have to follow
+10000 0 2 5000 5000 check_clock
+10000 0 4 2500 5000 check_clock
+10000 0 1 9970 9970 check_clock
+
+100 1000 0 70 70 check_clock
+20 0 0 1 1 check_clock
+-50 0 0 1 1 check_clock
+
+; The longer the best move stays the same, the sooner the search ends
+search Search.limits Limits.clear
+search Search.start_time milliseconds_now 1000 - !!
+search 9 Search.target_reached? ! assert
+search Search.limits Limits.target 1500 !!
+search 0 Search.target_reached? ! assert
+search MOST_STEADY Search.target_reached? assert
+search MOST_STEADY 1 + Search.target_reached? assert
+search Search.limits Limits.target 900 !!
+search 0 Search.target_reached? assert
+search Search.limits Limits.target 10000 !!
+search 100 Search.target_reached? ! assert
+
+; There is nothing to think about with a single legal move
+game "6k1/pp3ppp/8/8/3R4/8/5PPP/1r4K1 w - -" Game.load assert
+game Game.moves Array.len 1 = assert
+search Search.limits 60000 0 0 Limits.use_clock
+search game Search.run
+search Search.depth ?? 1 = assert
 
 game Game.start
 search Search.limits Limits.clear

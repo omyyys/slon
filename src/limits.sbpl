@@ -5,23 +5,55 @@ private const NANOSECONDS_PER_MILLISECOND 1000000
 
 const MAX_DEPTH 64
 
-; Zero means no limit
+; How many moves to expect if the clock has to last for the rest of the game
+private const MOVES_LEFT 30
+
+; Kept on the clock for the time it takes to answer
+private const REPLY_MILLISECONDS 30
+
+; How many times its share of the clock a difficult move may take
+private const MOST_SHARES 4
+
+; Zero means no limit.
+; The target is a time to aim for, which a search may miss in both directions. It never passes the milliseconds.
 struct Limits in
     depth int64
     nodes int64
     milliseconds int64
+    target int64
 end
 
 func Limits.clear limits ptr@Limits : in
     limits Limits.depth 0 !!
     limits Limits.nodes 0 !!
     limits Limits.milliseconds 0 !!
+    limits Limits.target 0 !!
 end
 
 func Limits.none? limits ptr@Limits : bool in
     limits Limits.depth ?? 0 =
     limits Limits.nodes ?? 0 = &&
     limits Limits.milliseconds ?? 0 = &&
+end
+
+private func smaller a int64 b int64 : int64 in
+    if a b < then a else b end
+end
+
+; Aims for an even share of the clock and most of the increment, but never spends the last moments.
+; Without a number of moves until the next time control, that is zero.
+func Limits.use_clock limits ptr@Limits remaining int64 increment int64 moves_left int64 : in
+    if moves_left 0 <= then MOVES_LEFT let moves_left end
+
+    remaining moves_left / increment 3 * 4 / + let share
+    share MOST_SHARES * remaining 2 / smaller let most
+
+    if most share < then share let most end
+    most remaining REPLY_MILLISECONDS - smaller let most
+    if most 1 < then 1 let most end
+
+    limits Limits.milliseconds most !!
+    limits Limits.target if share 1 < then 1 else share most smaller end !!
 end
 
 ; Only the difference between two calls means anything

@@ -7,6 +7,7 @@ For example, to compare the last commit with the current changes:
 
 Both versions may search the same number of positions for each move, which keeps the results repeatable.
 Use --time instead to include the effect of a change in speed.
+Use --clock to give each version a clock for the whole game, which also measures how well it divides its time.
 """
 
 import argparse
@@ -21,7 +22,7 @@ import sys
 import tempfile
 import threading
 
-from engine import BuildError, Engine, EngineError, prepare
+from engine import BuildError, ClockEngine, Engine, EngineError, OutOfTime, prepare
 from stats import elo, estimate
 
 OPENINGS = Path(__file__).with_name("openings.txt")
@@ -68,13 +69,19 @@ def read_openings():
     return openings
 
 
+def open_engine(binary, options):
+    if options.clock:
+        return ClockEngine(binary, options.timeout, options.clock)
+    return Engine(binary, options.timeout, options.go)
+
+
 def check_engine(binary, label, options):
-    engine = Engine(binary, options.timeout, options.go)
+    engine = open_engine(binary, options)
     try:
         engine.start()
         engine.choose_move()
     except EngineError as error:
-        hint = "" if options.go == "go" else ", --no-limit is for versions without limits"
+        hint = "" if options.clock or options.go == "go" else ", --no-limit is for versions without limits"
         raise MatchError(f"{label} {error}{hint}")
     finally:
         engine.close()
@@ -132,11 +139,12 @@ def play_game(binaries, pair, opening, white, options):
 
     def forfeit(loser, error):
         label = options.labels[loser]
-        return finish("0-1" if loser == white else "1-0", "forfeit", f"{label} {error}")
+        reason = "out of time" if isinstance(error, OutOfTime) else "forfeit"
+        return finish("0-1" if loser == white else "1-0", reason, f"{label} {error}")
 
     try:
         for binary in binaries:
-            engines.append(Engine(binary, options.timeout, options.go))
+            engines.append(open_engine(binary, options))
 
         for side, engine in enumerate(engines):
             try:
@@ -304,6 +312,18 @@ def positive(kind):
     return convert
 
 
+# Reads "10+0.1" as ten seconds for the game and a tenth of a second for each move, both in milliseconds
+def clock(text):
+    base, _, increment = text.partition("+")
+    try:
+        base, increment = float(base) * 1000, float(increment or 0) * 1000
+    except ValueError:
+        raise argparse.ArgumentTypeError("must look like 10+0.1")
+    if not (1 <= base < float("inf") and 0 <= increment < float("inf")):
+        raise argparse.ArgumentTypeError("must have a positive time and no negative increment")
+    return round(base), round(increment)
+
+
 def parse_options():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("old", help="version to use as the baseline")
@@ -316,6 +336,8 @@ def parse_options():
     limit.add_argument("--nodes", type=positive(int), default=DEFAULT_NODES,
                        help=f"positions each version may search for a move (default: {DEFAULT_NODES})")
     limit.add_argument("--time", type=positive(int), metavar="MS", help="milliseconds for each move instead")
+    limit.add_argument("--clock", type=clock, metavar="SEC+INC",
+                       help="seconds for the whole game and for each move instead, such as 10+0.1")
     limit.add_argument("--no-limit", action="store_true",
                        help="let each version use its own default, for versions without limits")
     parser.add_argument("--max-moves", type=positive(int), default=200,
@@ -330,6 +352,9 @@ def parse_options():
         parser.error("--games must be even, because each opening is played with both colours")
     if options.no_limit:
         options.go, options.limit = "go", "the default of each version"
+    elif options.clock:
+        base, increment = options.clock
+        options.go, options.limit = None, f"{base / 1000:g} s for each game and {increment / 1000:g} s for each move"
     elif options.time:
         options.go, options.limit = f"go time {options.time}", f"{options.time} ms for each move"
     else:
@@ -351,7 +376,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="slon-match-") as folder:
         try:
             status("  building...")
-            prepared = [prepare(version, Path(folder) / name)
+            prepared = [prepare(version, Path(folder) / name, bool(options.clock))
                         for version, name in ((options.old, "old"), (options.new, "new"))]
             binaries = [binary for binary, _ in prepared]
             options.labels = [f"old, {prepared[OLD][1]}", f"new, {prepared[NEW][1]}"]
