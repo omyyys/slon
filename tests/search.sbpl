@@ -542,7 +542,7 @@ func pass_holds? fen string depth int64 beta int64 : bool in
     search Search.root_length 1 !!
     search Search.nodes 0 !!
 
-    search game Game.position depth beta Search.pass_holds?
+    search game Game.position depth beta true Search.early_cutoff?
     search Search.line Array.len 0 = "passing changed the search line" assert_msg
 end
 
@@ -558,6 +558,29 @@ end
 ; The knight is lost if White passes
 "4k3/8/8/3p4/4N3/8/8/4K3 w - -" 4 150 pass_holds? ! assert
 "4k3/8/8/3p4/4N3/8/8/4K3 w - -" 4 -200 pass_holds? assert
+
+func visit_nodes fen string depth int64 alpha int64 beta int64 : int64 in
+    clear_table
+    game fen Game.load assert
+    var probe Search
+    probe Search.root_length 1 !!
+    probe game Game.position depth alpha beta Search.visit drop
+    probe Search.line Array.len 0 = assert
+    probe Search.line Array.free
+    probe Search.nodes ??
+end
+
+"4k3/8/8/8/8/8/8/Q3K3 w - -" let winning
+winning evaluate_fen FUTILITY_MARGIN - let threshold
+winning 1 threshold 1 - threshold visit_nodes 1 = assert
+winning 1 threshold threshold 1 + visit_nodes 1 > assert
+winning 1 threshold 2 - threshold visit_nodes 1 > assert
+winning 2 threshold 1 - threshold visit_nodes 1 > assert
+winning FUTILITY_MAX_DEPTH -1 0 visit_nodes 1 = assert
+winning FUTILITY_MAX_DEPTH 1 + -1 0 visit_nodes 1 > assert
+winning 1 MATE_SCORE neg MATE_SCORE neg 1 + visit_nodes 1 > assert
+"4k3/8/8/8/8/8/4r3/Q3K3 w - -" 1 -2001 -2000 visit_nodes 1 > assert
+"4k3/8/8/8/8/8/PPP5/4K3 w - -" 1 -1 0 visit_nodes 1 > assert
 
 ; Whoever has to move loses the pawn, which only shows if passing is not allowed
 "8/8/8/3pK3/2kP4/8/8/8 w - -" 5 check_pruning
@@ -580,6 +603,16 @@ end
 "4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH LATE_FIRST_MOVE reduced? assert
 "4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH 1 - LATE_FIRST_MOVE reduced? ! assert
 "4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH LATE_FIRST_MOVE 1 - reduced? ! assert
+
+3 4 false 0 late_reduction 1 = assert
+3 40 false HISTORY_LIMIT neg late_reduction 2 = assert
+8 20 false 0 late_reduction let late
+late 8 4 false 0 late_reduction > assert
+late 4 20 false 0 late_reduction > assert
+late 8 20 true 0 late_reduction > assert
+late 8 20 false HISTORY_LIMIT late_reduction > assert
+late 8 20 false HISTORY_LIMIT neg late_reduction < assert
+3 4 true HISTORY_LIMIT late_reduction 0 = assert
 
 ; Checks and the answers to them are searched to the full depth
 "4k3/8/8/8/8/8/8/R3K3 w - -" "a1a8" 8 20 reduced? ! assert

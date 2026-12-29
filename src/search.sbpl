@@ -1,3 +1,4 @@
+include "math.sbpl"
 include "game.sbpl"
 include "evaluate.sbpl"
 include "ordering.sbpl"
@@ -18,10 +19,18 @@ const ASPIRATION_MARGIN 35
 const PASS_REDUCTION 2
 const PASS_MIN_DEPTH 3
 
+const FUTILITY_MAX_DEPTH 3
+const FUTILITY_MARGIN 100
+
 ; Quiet moves after the first few are rarely the best, so they are searched less deeply at first
-const LATE_REDUCTION 2
 const LATE_MIN_DEPTH 3
 const LATE_FIRST_MOVE 4
+
+private declare move_logs float64 MAX_MOVES 1 +
+
+for 1 MAX_MOVES 1 + n do
+    move_logs n n float64 math::ln float64$$
+end
 
 ; Percentages of the target time after which no deeper search starts.
 ; It falls by a step for every depth in a row that agreed on the best move.
@@ -221,16 +230,23 @@ func has_pieces? position ptr@Position white bool : bool in
     position Position.pawns ?? position Position.kings ?? | ~ position white colour_board ?? & any?
 end
 
-; Whether the score stays at least beta even if the side to move gives up its turn, so that a real move
-; surely does as well. With only pawns left, having to move can be a disadvantage.
-; Two passes in a row are impossible, because the evaluation cannot favour both sides.
-func Search.pass_holds? search ptr@Search position ptr@Position depth int64 beta int64 : bool in
-    if depth PASS_MIN_DEPTH < beta abs MATE_SCORE LONGEST_MATE - >= || then false return end
+func Search.early_cutoff? search ptr@Search position ptr@Position depth int64 beta int64 pv bool : bool in
+    if beta abs MATE_SCORE LONGEST_MATE - >= then false return end
+    if pv depth PASS_MIN_DEPTH < && then false return end
 
     position Position.white_to_move ?? let white
     if position white has_pieces? ! then false return end
-    if position evaluate beta < then false return end
     if position white in_check? then false return end
+
+    position evaluate let score
+    if score beta < then false return end
+
+    ; Reverse futility pruning leaves a pawn of margin for each remaining ply.
+    if pv ! depth FUTILITY_MAX_DEPTH <= && then
+        if score depth FUTILITY_MARGIN * - beta >= then true return end
+    end
+
+    if depth PASS_MIN_DEPTH < then false return end
 
     var next Position
     next position sizeof@Position memcpy
@@ -245,7 +261,18 @@ func Search.pass_holds? search ptr@Search position ptr@Position depth int64 beta
     score beta >=
 end
 
-; Only for quiet moves. The next position is the one after the move.
+func late_reduction depth int64 index int64 pv bool priority int64 : int64 in
+    move_logs depth float64?? move_logs index 1 + float64?? * 1.75 / 0.8 + int64 let reduction
+
+    if pv then reduction 1 - let reduction end
+    if priority HISTORY_LIMIT 8 / >= then reduction 1 - let reduction
+    elif priority HISTORY_LIMIT 8 / neg <= then reduction 1 + let reduction end
+
+    if reduction 0 < then 0
+    elif reduction depth 1 - > then depth 1 -
+    else reduction end
+end
+
 func reducible? position ptr@Position next ptr@Position depth int64 index int64 : bool in
     if depth LATE_MIN_DEPTH < index LATE_FIRST_MOVE < || then false return end
     if position position Position.white_to_move ?? in_check? then false return end
@@ -276,7 +303,9 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     end
 
     if drawn then moves Array.free DRAW_SCORE return end
-    if search position depth beta Search.pass_holds? then moves Array.free beta return end
+
+    beta alpha - 1 > let pv
+    if search position depth beta pv Search.early_cutoff? then moves Array.free beta return end
 
     position moves order_moves
     position moves defer_losing_captures
@@ -300,14 +329,21 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         end
 
         next position sizeof@Position memcpy
-        next moves i Array.& play_move
+        moves i Array.& let move
+        next move play_move
 
-        if quiet_ordered then position moves i Array.& forcing_move? ! else false end let quiet
-        if quiet then position next depth i reducible? else false end let reduce
+        if quiet_ordered then position move forcing_move? ! else false end let quiet
+        0 let reduction
+        if quiet then
+            if position next depth i reducible? then
+                move position Position.white_to_move ?? ply quiet_priority let priority
+                depth i pv priority late_reduction let reduction
+            end
+        end
+
         alpha 1 + let score
-
-        if reduce then
-            search next depth 1 - LATE_REDUCTION - alpha neg 1 - alpha neg Search.visit neg let score
+        if reduction 0 > then
+            search next depth 1 - reduction - alpha neg 1 - alpha neg Search.visit neg let score
         end
 
         ; Only asks whether the move beats the best one so far, which is quicker to answer than by how much
