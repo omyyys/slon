@@ -25,6 +25,7 @@ const FUTILITY_MARGIN 100
 ; Quiet moves after the first few are rarely the best, so they are searched less deeply at first
 const LATE_MIN_DEPTH 3
 const LATE_FIRST_MOVE 4
+const LATE_PRUNE_DEPTH 3
 
 private declare move_logs float64 MAX_MOVES 1 +
 
@@ -261,6 +262,17 @@ func Search.early_cutoff? search ptr@Search position ptr@Position depth int64 be
     score beta >=
 end
 
+func quiet_limit position ptr@Position depth int64 beta int64 pv bool : int64 in
+    if pv depth LATE_PRUNE_DEPTH > || then MAX_MOVES return end
+    if beta abs MATE_SCORE LONGEST_MATE - >= then MAX_MOVES return end
+
+    position Position.white_to_move ?? let white
+    if position white has_pieces? ! then MAX_MOVES return end
+    if position white in_check? then MAX_MOVES return end
+
+    3 depth depth * +
+end
+
 func late_reduction depth int64 index int64 pv bool priority int64 : int64 in
     move_logs depth float64?? move_logs index 1 + float64?? * 1.75 / 0.8 + int64 let reduction
 
@@ -318,6 +330,9 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     INFINITE_SCORE neg let best
     alpha let original_alpha
     false let quiet_ordered
+    position depth beta pv quiet_limit let limit
+    0 let quiet_tried
+    0 let tried
 
     for 0 moves Array.len i do
         ; The table move may be a quiet one before the captures
@@ -332,9 +347,15 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         moves i Array.& let move
         next move play_move
 
-        if quiet_ordered then position move forcing_move? ! else false end let quiet
         0 let reduction
-        if quiet then
+        if position move forcing_move? ! then
+            if quiet_tried limit >= best LONGEST_MATE MATE_SCORE - > && then
+                if move position Position.white_to_move ?? ply quiet_priority 0 <= then
+                    if next next Position.white_to_move ?? in_check? ! then continue end
+                end
+            end
+
+            quiet_tried 1 + let quiet_tried
             if position next depth i reducible? then
                 move position Position.white_to_move ?? ply quiet_priority let priority
                 depth i pv priority late_reduction let reduction
@@ -359,15 +380,19 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
 
         if score best > then
             score let best
-            best_move moves i Array.& sizeof@Move memcpy
+            best_move move sizeof@Move memcpy
         end
 
         if score alpha > then score let alpha end
 
+        ; Only searched moves can receive a history penalty.
+        if tried i != then moves tried Array.& move sizeof@Move memcpy end
         if alpha beta >= then
-            position moves i ply depth remember_cutoff
+            position moves tried ply depth remember_cutoff
             break
         end
+
+        tried 1 + let tried
     end
 
     var last Position

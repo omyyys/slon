@@ -582,6 +582,29 @@ winning 1 MATE_SCORE neg MATE_SCORE neg 1 + visit_nodes 1 > assert
 "4k3/8/8/8/8/8/4r3/Q3K3 w - -" 1 -2001 -2000 visit_nodes 1 > assert
 "4k3/8/8/8/8/8/PPP5/4K3 w - -" 1 -1 0 visit_nodes 1 > assert
 
+clear_history
+"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" let opening
+opening 1 999 1000 visit_nodes 5 = assert
+opening 1 998 1000 visit_nodes 21 = assert
+opening 1 MATE_SCORE 2 - MATE_SCORE 1 - visit_nodes 21 = assert
+
+game Game.start
+game Game.position 2 1000 false quiet_limit 7 = assert
+game Game.position LATE_PRUNE_DEPTH 1 + 1000 false quiet_limit MAX_MOVES = assert
+game "4k3/8/8/8/8/8/4r3/Q3K3 w - -" Game.load assert
+game Game.position 1 1000 false quiet_limit MAX_MOVES = assert
+game "4k3/8/8/8/8/8/PPP5/4K3 w - -" Game.load assert
+game Game.position 1 1000 false quiet_limit MAX_MOVES = assert
+
+; Even the last quiet move must be searched if it gives check.
+"6k1/5ppp/8/8/8/8/8/R3K3 w - -" let back_rank
+game back_rank Game.load assert
+game Game.moves "a1a8" find_move true -100 change_history
+back_rank 1 999 1000 visit_nodes 6 = assert
+game Game.moves "a1a8" find_move true 0 quiet_priority HISTORY_LIMIT > assert
+game Game.moves "a1a7" find_move true 0 quiet_priority 0 = assert
+clear_history
+
 ; Whoever has to move loses the pawn, which only shows if passing is not allowed
 "8/8/8/3pK3/2kP4/8/8/8 w - -" 5 check_pruning
 "8/8/8/3pK3/2kP4/8/8/8 b - -" 5 check_pruning
