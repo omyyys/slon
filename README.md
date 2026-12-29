@@ -1,5 +1,5 @@
 # slon
-Chess engine in SBPL
+Chess engine in [SBPL](https://github.com/omyyys/sbplsbpl)
 
 ## Lichess
 
