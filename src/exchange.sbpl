@@ -1,0 +1,69 @@
+include "moves.sbpl"
+include "evaluate.sbpl"
+
+; After each capture the least valuable legal attacker may recapture or stop.
+private func recapture_value position ptr@Position target int64 victim char : int64 in
+    if victim 'k' = then 0 return end
+
+    position Position.white_to_move ?? let white
+    position occupied_squares let occupied
+    var move Move
+    move Move.to target !!
+    var next Position
+
+    for PIECE_KINDS KIND_COUNT kind do
+        position kind white pieces let pieces_left
+        if pieces_left none? then continue end
+
+        if kind 'p' = then target square_board white ! pawn_attacks
+        else kind target occupied piece_attacks end pieces_left & let attackers
+
+        while attackers any? do
+            move Move.from attackers lowest_square !!
+            attackers without_lowest let attackers
+            move Move.promotion NO_PROMOTION !!
+            victim kind_value let gain
+            kind let occupant
+
+            if kind 'p' = RANK_1 RANK_8 | target has_square? && then
+                move Move.promotion 'q' !!
+                'q' let occupant
+                gain QUEEN_VALUE + PAWN_VALUE - let gain
+            end
+
+            next position sizeof@Position memcpy
+            next move play_move
+            if next white in_check? then continue end
+
+            gain next target occupant recapture_value - let result
+            if result 0 > then result else 0 end return
+        end
+    end
+
+    0
+end
+
+func exchange_value position ptr@Position move ptr@Move next ptr@Position : int64 in
+    move Move.to ?? let target
+    position move Move.from ?? kind_at let occupant
+    position target kind_at kind_value let gain
+
+    if occupant 'p' = target position Position.en_passant ?? = && then PAWN_VALUE let gain end
+    if move Move.promotion ?? NO_PROMOTION != then
+        move Move.promotion ?? let occupant
+        gain occupant kind_value + PAWN_VALUE - let gain
+    end
+
+    gain next target occupant recapture_value -
+end
+
+func risky_capture? position ptr@Position move ptr@Move : bool in
+    if move Move.promotion ?? NO_PROMOTION != then false return end
+
+    move Move.to ?? let target
+    position move Move.from ?? kind_at let attacker
+    if attacker 'k' = attacker 'p' = || then false return end
+
+    if RANK_1 RANK_8 | target has_square? then true return end
+    attacker kind_value position target kind_at kind_value >
+end

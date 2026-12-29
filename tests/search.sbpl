@@ -416,6 +416,60 @@ func check_order game ptr@Game expected string index int64 : in
     text expected streq? expected assert_msg
 end
 
+func check_exchange fen string text string expected int64 : in
+    game fen Game.load assert
+    game Game.moves text find_move let move
+    move NULL != text assert_msg
+
+    var next Position
+    next game Game.position sizeof@Position memcpy
+    next move play_move
+
+    game Game.position move next exchange_value expected = fen assert_msg
+    if expected 0 < then game Game.position move risky_capture? fen assert_msg end
+end
+
+"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" -800 check_exchange
+"2k5/2p5/3p4/8/8/8/3Q4/2R1K3 w - -" "d2d6" 100 check_exchange
+"8/4k3/3p4/4P3/8/8/3Q4/4K3 w - -" "d2d6" 100 check_exchange
+"8/4k3/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" -800 check_exchange
+"3r2k1/8/8/3p4/8/3R4/8/4K3 w - -" "d3d5" -400 check_exchange
+"3r2k1/8/8/3p4/8/3R4/8/3RK3 w - -" "d3d5" 100 check_exchange
+"4r1k1/8/8/3Pp3/8/8/8/4K3 w - e6" "d5e6" 0 check_exchange
+"1r4k1/P7/8/8/8/8/8/4K3 w - -" "a7b8q" 1300 check_exchange
+"1rk5/P7/8/8/8/8/8/4K3 w - -" "a7b8n" 400 check_exchange
+"4k3/8/8/8/8/8/2pR4/3r2K1 w - -" "d2d1" -800 check_exchange
+
+func settle_nodes fen string : int64 in
+    var probe Search
+    game fen Game.load assert
+    probe game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle drop
+    probe Search.line Array.free
+    probe Search.nodes ??
+end
+
+"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" settle_nodes 1 = assert
+"8/2p5/3p1k2/8/8/8/3Q4/4K3 w - -" settle_nodes 1 > assert
+"4k3/8/8/8/8/8/2pR2PP/3r3K w - -" settle_nodes 1 > assert
+
+game "4k3/2p5/3p4/5p2/4P3/8/3Q4/4K3 w - -" Game.load assert
+game Game.moves Array.len let before_order
+game Game.position game Game.moves order_moves
+game Game.position game Game.moves defer_losing_captures
+game Game.position game Game.moves 1 0 order_quiet_moves
+game "e4f5" 0 check_order
+game "d2d6" before_order 1 - check_order
+game Game.moves Array.len before_order = assert
+
+var original_moves Array@Move
+game Game.position original_moves legal_moves
+declare original_text char MOVE_TEXT_SIZE
+for 0 before_order i do
+    original_text original_moves i Array.& write_move
+    game Game.moves original_text find_move NULL != original_text assert_msg
+end
+original_moves Array.free
+
 ; The newest killer comes first, then the older one, then the moves with the best history
 clear_history
 game Game.start

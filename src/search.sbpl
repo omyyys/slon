@@ -194,7 +194,15 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
 
     for 0 moves Array.len i do
         next position sizeof@Position memcpy
-        next moves i Array.& play_move
+        moves i Array.& let move
+        next move play_move
+
+        if check ! position move risky_capture? && then
+            if position move next exchange_value 0 < then
+                if next next Position.white_to_move ?? in_check? ! then continue end
+            end
+        end
+
         search next beta neg alpha neg Search.settle neg let score
         if search Search.stopped ?? then break end
 
@@ -271,6 +279,7 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     if search position depth beta Search.pass_holds? then moves Array.free beta return end
 
     position moves order_moves
+    position moves defer_losing_captures
     if entry NULL != then moves entry put_table_move_first end
     search Search.ply let ply
     search Search.line position 1 Array.append
@@ -293,7 +302,8 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         next position sizeof@Position memcpy
         next moves i Array.& play_move
 
-        if quiet_ordered then position next depth i reducible? else false end let reduce
+        if quiet_ordered then position moves i Array.& forcing_move? ! else false end let quiet
+        if quiet then position next depth i reducible? else false end let reduce
         alpha 1 + let score
 
         if reduce then
@@ -427,6 +437,7 @@ func Search.run search ptr@Search game ptr@Game : in
     var moves Array@Move
     moves game Game.moves Array.items Array.append
     position moves order_moves
+    position moves defer_losing_captures
     position position_key find_entry let entry
     if entry NULL != then moves entry put_table_move_first end
     search Search.best moves 0 Array.& sizeof@Move memcpy

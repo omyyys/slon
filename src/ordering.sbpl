@@ -1,5 +1,4 @@
-include "moves.sbpl"
-include "evaluate.sbpl"
+include "exchange.sbpl"
 include "table.sbpl"
 include "history.sbpl"
 
@@ -14,7 +13,8 @@ func swap_moves a ptr@Move b ptr@Move : in
 end
 
 func en_passant_capture? position ptr@Position move ptr@Move : bool in
-    position move Move.from ?? kind_at 'p' = move Move.to ?? position Position.en_passant ?? = &&
+    if move Move.to ?? position Position.en_passant ?? != then false return end
+    position move Move.from ?? kind_at 'p' =
 end
 
 func forcing_move? position ptr@Position move ptr@Move : bool in
@@ -24,7 +24,9 @@ end
 
 ; Prefers the most valuable victim, then the least valuable attacker
 func move_priority position ptr@Position move ptr@Move : int64 in
-    position move Move.to ?? kind_at kind_value move Move.promotion ?? kind_value + let gain
+    if position move en_passant_capture? then PAWN_VALUE
+    else position move Move.to ?? kind_at kind_value end
+    move Move.promotion ?? kind_value + let gain
     gain 10 * position move Move.from ?? kind_at kind_value -
 end
 
@@ -53,7 +55,32 @@ func order_moves position ptr@Position moves ptr@Array@Move : in
     end
 end
 
-; Only for the quiet moves, which start at the index
+; Keep losing captures behind the quiet moves, in their original order.
+func defer_losing_captures position ptr@Position moves ptr@Array@Move : in
+    moves Array.items let items count
+    var next Position
+    var saved Move
+    0 let i
+
+    while i count < do
+        items i + let move
+        if position move forcing_move? ! then break end
+
+        if position move risky_capture? then
+            next position sizeof@Position memcpy
+            next move play_move
+            if position move next exchange_value 0 < then
+                count 1 - let count
+                saved move sizeof@Move memcpy
+                move move 1 + count i - sizeof@Move * memmove
+                items count + saved sizeof@Move memcpy
+                continue
+            end
+        end
+        i 1 + let i
+    end
+end
+
 func order_quiet_moves position ptr@Position moves ptr@Array@Move start int64 ply int64 : in
     position Position.white_to_move ?? let white
     moves Array.items let items count
@@ -61,6 +88,7 @@ func order_quiet_moves position ptr@Position moves ptr@Array@Move start int64 pl
     var move Move
 
     for start count i do
+        if position items i + forcing_move? then break end
         move items i + sizeof@Move memcpy
         move white ply quiet_priority let priority
         i let place
