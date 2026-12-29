@@ -7,9 +7,87 @@ const BISHOP_VALUE 330
 const ROOK_VALUE 500
 const QUEEN_VALUE 900
 
-const CENTRE_BONUS 10
-const CENTRE FILE_D FILE_E | RANK_4 RANK_5 | &
-const WIDE_CENTRE FILE_C FILE_D | FILE_E | FILE_F | RANK_3 RANK_4 | RANK_5 | RANK_6 | &
+; Every minor piece on the board counts one, a rook two and a queen four
+const FULL_PHASE 24
+
+; What a white piece gains by standing on each square. The first row is the eighth rank.
+[
+      0   0   0   0   0   0   0   0
+     50  50  50  50  50  50  50  50
+     10  10  20  30  30  20  10  10
+      5   5  10  25  25  10   5   5
+      0   0   0  20  20   0   0   0
+      5  -5 -10   0   0 -10  -5   5
+      5  10  10 -20 -20  10  10   5
+      0   0   0   0   0   0   0   0
+] drop let pawn_squares
+
+[
+    -50 -40 -30 -30 -30 -30 -40 -50
+    -40 -20   0   0   0   0 -20 -40
+    -30   0  10  15  15  10   0 -30
+    -30   5  15  20  20  15   5 -30
+    -30   0  15  20  20  15   0 -30
+    -30   5  10  15  15  10   5 -30
+    -40 -20   0   5   5   0 -20 -40
+    -50 -40 -30 -30 -30 -30 -40 -50
+] drop let knight_squares
+
+[
+    -20 -10 -10 -10 -10 -10 -10 -20
+    -10   0   0   0   0   0   0 -10
+    -10   0   5  10  10   5   0 -10
+    -10   5   5  10  10   5   5 -10
+    -10   0  10  10  10  10   0 -10
+    -10  10  10  10  10  10  10 -10
+    -10   5   0   0   0   0   5 -10
+    -20 -10 -10 -10 -10 -10 -10 -20
+] drop let bishop_squares
+
+[
+      0   0   0   0   0   0   0   0
+      5  10  10  10  10  10  10   5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+      0   0   0   5   5   0   0   0
+] drop let rook_squares
+
+[
+    -20 -10 -10  -5  -5 -10 -10 -20
+    -10   0   0   0   0   0   0 -10
+    -10   0   5   5   5   5   0 -10
+     -5   0   5   5   5   5   0  -5
+     -5   0   5   5   5   5   0  -5
+    -10   0   5   5   5   5   0 -10
+    -10   0   0   0   0   0   0 -10
+    -20 -10 -10  -5  -5 -10 -10 -20
+] drop let queen_squares
+
+; The king hides while there are pieces to attack it, and joins in once they are gone
+[
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -30 -40 -40 -50 -50 -40 -40 -30
+    -20 -30 -30 -40 -40 -30 -30 -20
+    -10 -20 -20 -20 -20 -20 -20 -10
+     20  20   0   0   0   0  20  20
+     20  30  10   0   0  10  30  20
+] drop let king_squares
+
+[
+    -50 -40 -30 -20 -20 -30 -40 -50
+    -30 -20 -10   0   0 -10 -20 -30
+    -30 -10  20  30  30  20 -10 -30
+    -30 -10  30  40  40  30 -10 -30
+    -30 -10  30  40  40  30 -10 -30
+    -30 -10  20  30  30  20 -10 -30
+    -30 -30   0   0   0   0 -30 -30
+    -50 -30 -30 -30 -30 -30 -30 -50
+] drop let king_endgame_squares
 
 func kind_value kind char : int64 in
     if kind 'p' = then PAWN_VALUE
@@ -30,20 +108,63 @@ func material_score position ptr@Position white bool : int64 in
     score
 end
 
-func centre_score position ptr@Position white bool : int64 in
-    position Position.pawns ?? position Position.knights ?? | position Position.bishops ?? |
-    position white colour_board ?? & let pieces
-
-    pieces CENTRE & count_squares pieces WIDE_CENTRE & count_squares + CENTRE_BONUS *
+func kind_squares kind char : ptr@int64 in
+    if kind 'p' = then pawn_squares
+    elif kind 'n' = then knight_squares
+    elif kind 'b' = then bishop_squares
+    elif kind 'r' = then rook_squares
+    else queen_squares end
 end
 
-func side_score position ptr@Position white bool : int64 in
+func square_score board Bitboard squares ptr@int64 white bool : int64 in
+    if white then A8 else A1 end let flip
+    0 let score
+
+    while board any? do
+        squares board lowest_square flip ^ + ?? score + let score
+        board without_lowest let board
+    end
+
+    score
+end
+
+func placement_score position ptr@Position white bool : int64 in
+    0 let score
+
+    for "pnbrq" 5 kind do
+        position kind white pieces kind kind_squares white square_score score + let score
+    end
+
+    score
+end
+
+; Falls from FULL_PHASE to zero as the pieces are exchanged
+func game_phase position ptr@Position : int64 in
+    position Position.knights ?? position Position.bishops ?? | count_squares
+    position Position.rooks ?? count_squares 2 * +
+    position Position.queens ?? count_squares 4 * + let phase
+
+    if phase FULL_PHASE > then FULL_PHASE else phase end
+end
+
+func king_score position ptr@Position white bool phase int64 : int64 in
+    position 'k' white pieces let king
+
+    king king_squares white square_score phase *
+    king king_endgame_squares white square_score FULL_PHASE phase - * +
+    FULL_PHASE /
+end
+
+func side_score position ptr@Position white bool phase int64 : int64 in
     position white material_score
-    position white centre_score +
+    position white placement_score +
+    position white phase king_score +
 end
 
 ; Positive when the side to move is better
 func evaluate position ptr@Position : int64 in
     position Position.white_to_move ?? let white
-    position white side_score position white ! side_score -
+    position game_phase let phase
+
+    position white phase side_score position white ! phase side_score -
 end
