@@ -11,6 +11,11 @@ const QUEEN_VALUE 900
 const DOUBLED_PENALTY 5
 const ISOLATED_PENALTY 8
 
+const EXPOSED_PENALTY 8
+
+const MIN_ATTACKERS 2
+const MAX_DANGER 300
+
 ; Every minor piece on the board counts one, a rook two and a queen four
 const FULL_PHASE 24
 
@@ -181,11 +186,69 @@ func king_score position ptr@Position white bool phase int64 : int64 in
     FULL_PHASE /
 end
 
+; What a piece gains for every square it can go to, and how many squares it needs to break even
+func mobility_value kind char : int64 int64 in
+    if kind 'n' = then 4 4
+    elif kind 'b' = then 4 6
+    elif kind 'r' = then 2 7
+    else 1 13 end
+end
+
+func attack_weight kind char : int64 in
+    if kind 'n' = kind 'b' = || then 2
+    elif kind 'r' = then 3
+    else 5 end
+end
+
+func king_danger attackers int64 pressure int64 : int64 in
+    if attackers MIN_ATTACKERS < then 0 return end
+    pressure pressure * 8 / let danger
+    if danger MAX_DANGER > then MAX_DANGER else danger end
+end
+
+; Squares that are taken by the same side or guarded by a pawn do not count as mobility.
+func activity_scores position ptr@Position white bool : int64 int64 in
+    position occupied_squares let occupied
+    position 'p' white ! pieces white ! pawn_attacks position white colour_board ?? | ~ let free
+    position white ! king_square king_attacks let king_zone
+    0 0 0 let mobility attackers pressure
+
+    for "nbrq" 4 kind do
+        position kind white pieces let remaining
+
+        while remaining any? do
+            kind remaining lowest_square occupied piece_attacks let attacks
+            kind mobility_value let value usual
+            attacks free & count_squares usual - value * mobility + let mobility
+
+            attacks king_zone & let hits
+            if hits any? then
+                attackers 1 + let attackers
+                hits count_squares kind attack_weight * pressure + let pressure
+            end
+
+            remaining without_lowest let remaining
+        end
+    end
+
+    mobility attackers pressure king_danger
+end
+
+func exposed_files position ptr@Position white bool : int64 in
+    position 'k' white pieces let king
+    king king east | king west | let shelter
+    shelter position 'p' white pieces white ! pawn_paths ~ & count_squares
+end
+
 func side_score position ptr@Position white bool phase int64 : int64 in
     position white material_score
     position white placement_score +
     position white pawn_structure_score +
     position white phase king_score +
+
+    position white activity_scores let mobility danger
+    mobility +
+    danger position white exposed_files EXPOSED_PENALTY * - phase * FULL_PHASE / +
 end
 
 ; Positive when the side to move is better

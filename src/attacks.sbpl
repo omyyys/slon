@@ -105,6 +105,14 @@ func queen_attacks square int64 occupied Bitboard : Bitboard in
     square occupied rook_attacks square occupied bishop_attacks |
 end
 
+func piece_attacks kind char square int64 occupied Bitboard : Bitboard in
+    if kind 'n' = then square knight_attacks
+    elif kind 'b' = then square occupied bishop_attacks
+    elif kind 'r' = then square occupied rook_attacks
+    elif kind 'q' = then square occupied queen_attacks
+    else square king_attacks end
+end
+
 ; These work on all pawns of a colour at once
 func pawns_forward pawns Bitboard white bool : Bitboard in
     if white then pawns north else pawns south end

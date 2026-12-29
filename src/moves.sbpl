@@ -86,14 +86,6 @@ func pawn_captures position ptr@Position moves ptr@Array@Move : in
     moves ahead west capturable & forward 1 - add_pawn_moves
 end
 
-func piece_attacks kind char square int64 occupied Bitboard : Bitboard in
-    if kind 'n' = then square knight_attacks
-    elif kind 'b' = then square occupied bishop_attacks
-    elif kind 'r' = then square occupied rook_attacks
-    elif kind 'q' = then square occupied queen_attacks
-    else square king_attacks end
-end
-
 func piece_moves position ptr@Position moves ptr@Array@Move kind char targets Bitboard : in
     position Position.white_to_move ?? let white
     position occupied_squares let occupied

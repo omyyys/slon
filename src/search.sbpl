@@ -11,6 +11,8 @@ const MATE_SCORE 100000
 const LONGEST_MATE 1000
 
 const INFINITE_SCORE 1000000
+const ASPIRATION_DEPTH 4
+const ASPIRATION_MARGIN 35
 
 ; Null-move pruning only needs a rough answer, so it searches this much less deeply
 const PASS_REDUCTION 2
@@ -136,6 +138,30 @@ func Search.table_score search ptr@Search entry ptr@Entry depth int64 alpha int6
     score conclusive entry Entry.depth ?? int64 depth >= &&
 end
 
+; Outside check, a pawn off the king's rays cannot be pinned.
+private func stalemate? position ptr@Position : bool in
+    position Position.white_to_move ?? let white
+    position white king_square let king
+    position occupied_squares let occupied
+    position 'p' white pieces let pawns
+
+    if pawns any? then
+        pawns king occupied queen_attacks ~ & let free_pawns
+        if free_pawns white pawns_forward occupied ~ & any? then false return end
+    end
+
+    king king_attacks position white colour_board ?? ~ & let targets
+    while targets any? do
+        if position targets lowest_square white ! attacked? ! then false return end
+        targets without_lowest let targets
+    end
+
+    var moves Array@Move
+    position moves legal_moves
+    moves Array.len 0 =
+    moves Array.free
+end
+
 ; Follows captures and promotions until none are left, so that no exchange is judged halfway.
 ; A side may stop at any point and keep the current score, unless it has to answer a check.
 func Search.settle search ptr@Search position ptr@Position alpha int64 beta int64 : int64 in
@@ -151,11 +177,17 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
 
     if search position Search.drawn? then moves Array.free DRAW_SCORE return end
 
+    if check ! then
+        if position stalemate? then DRAW_SCORE return end
+    end
+
     if check then INFINITE_SCORE neg else position evaluate end let best
     if best beta >= then moves Array.free best return end
     if best alpha > then best let alpha end
 
     if check ! then position moves legal_captures end
+    if moves Array.len 0 = then best return end
+    search Search.line position 1 Array.append
     position moves order_moves
 
     var next Position
@@ -171,6 +203,8 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
         if alpha beta >= then break end
     end
 
+    var last Position
+    search Search.line last Array.pop drop
     moves Array.free
     best
 end
@@ -302,36 +336,63 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     best
 end
 
-; Tries every move to a fixed depth. Better moves go to the front, so the next depth starts with the best one.
-; Because of that, the best move so far is still worth playing if the search stops halfway.
-func Search.deepen search ptr@Search position ptr@Position moves ptr@Array@Move depth int64 : in
+func Search.root search ptr@Search position ptr@Position moves ptr@Array@Move depth int64 alpha int64 beta int64 : int64 in
     var next Position
     INFINITE_SCORE neg let best
 
     for 0 moves Array.len i do
         next position sizeof@Position memcpy
         next moves i Array.& play_move
-        best 1 + let score
+        alpha 1 + let score
 
         if i 0 > then
-            search next depth 1 - best neg 1 - best neg Search.visit neg let score
+            search next depth 1 - alpha neg 1 - alpha neg Search.visit neg let score
         end
 
-        if score best > then
-            search next depth 1 - INFINITE_SCORE neg best neg Search.visit neg let score
+        if i 0 = score alpha > score beta < && || then
+            search next depth 1 - beta neg alpha neg Search.visit neg let score
         end
 
-        if search Search.stopped ?? then return end
+        if search Search.stopped ?? then 0 return end
+        if score best > then score let best end
 
-        if score best > then
-            score let best
-            search Search.score score !!
-            search Search.best moves i Array.& sizeof@Move memcpy
+        if score alpha > then
+            score let alpha
             moves i bring_to_front
+            if alpha beta >= then break end
         end
     end
 
-    search Search.depth depth !!
+    best
+end
+
+func Search.deepen search ptr@Search position ptr@Position moves ptr@Array@Move depth int64 : in
+    ASPIRATION_MARGIN let margin
+    INFINITE_SCORE neg let alpha
+    INFINITE_SCORE let beta
+
+    if depth ASPIRATION_DEPTH >= then
+        search Search.score ?? margin - let alpha
+        search Search.score ?? margin + let beta
+    end
+
+    while true do
+        search position moves depth alpha beta Search.root let score
+        if search Search.stopped ?? then return end
+
+        if score alpha <= then
+            score margin - let alpha
+        elif score beta >= then
+            score margin + let beta
+        else
+            search Search.score score !!
+            search Search.best moves 0 Array.& sizeof@Move memcpy
+            search Search.depth depth !!
+            return
+        end
+
+        margin 2 * let margin
+    end
 end
 
 func Search.mate_found? search ptr@Search : bool in
