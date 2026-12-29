@@ -98,7 +98,7 @@ func piece_moves position ptr@Position moves ptr@Array@Move kind char targets Bi
     end
 end
 
-; Whether the king lands in check is left to add_legal_moves
+; The destination is checked after playing the move
 func castling_moves position ptr@Position moves ptr@Array@Move : in
     position Position.white_to_move ?? let white
     position Position.castling ?? let rights
@@ -128,44 +128,62 @@ func castling_moves position ptr@Position moves ptr@Array@Move : in
     end
 end
 
+func try_move position ptr@Position move ptr@Move next ptr@Position : bool in
+    next position sizeof@Position memcpy
+    next move play_move
+    next position Position.white_to_move ?? in_check? !
+end
+
 func add_legal_moves position ptr@Position moves ptr@Array@Move candidates ptr@Array@Move : in
-    position Position.white_to_move ?? let white
     var next Position
 
     for 0 candidates Array.len i do
         candidates i Array.& let move
-        next position sizeof@Position memcpy
-        next move play_move
-        if next white in_check? ! then moves move 1 Array.append end
+        if position move next try_move then moves move 1 Array.append end
     end
 end
 
-func legal_moves position ptr@Position moves ptr@Array@Move : in
+func generate_moves position ptr@Position moves ptr@Array@Move : in
     position position Position.white_to_move ?? colour_board ?? ~ let targets
     moves Array.clear
 
+    position moves targets pawn_pushes
+    position moves pawn_captures
+    for "nbrqk" 5 kind do position moves kind targets piece_moves end
+    position moves castling_moves
+end
+
+func generate_captures position ptr@Position moves ptr@Array@Move : in
+    position position Position.white_to_move ?? ! colour_board ?? let targets
+    moves Array.clear
+
+    position moves RANK_1 RANK_8 | pawn_pushes
+    position moves pawn_captures
+    for "nbrqk" 5 kind do position moves kind targets piece_moves end
+end
+
+func generate_quiets position ptr@Position moves ptr@Array@Move : in
+    position occupied_squares ~ let empty
+    moves Array.clear
+
+    position moves RANK_1 RANK_8 | ~ pawn_pushes
+    for "nbrqk" 5 kind do position moves kind empty piece_moves end
+    position moves castling_moves
+end
+
+func legal_moves position ptr@Position moves ptr@Array@Move : in
     var candidates Array@Move
-
-    position candidates targets pawn_pushes
-    position candidates pawn_captures
-    for "nbrqk" 5 kind do position candidates kind targets piece_moves end
-    position candidates castling_moves
-
+    position candidates generate_moves
+    moves Array.clear
     position moves candidates add_legal_moves
     candidates Array.free
 end
 
 ; Includes every promotion, because it wins material like a capture
 func legal_captures position ptr@Position moves ptr@Array@Move : in
-    position position Position.white_to_move ?? ! colour_board ?? let targets
-    moves Array.clear
-
     var candidates Array@Move
-
-    position candidates RANK_1 RANK_8 | pawn_pushes
-    position candidates pawn_captures
-    for "nbrqk" 5 kind do position candidates kind targets piece_moves end
-
+    position candidates generate_captures
+    moves Array.clear
     position moves candidates add_legal_moves
     candidates Array.free
 end

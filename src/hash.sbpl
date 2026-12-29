@@ -1,4 +1,4 @@
-include "position.sbpl"
+include "board.sbpl"
 
 ; Zobrist hashing. Every fact about a position has a random key, and the key of the position combines them with ^
 private declare piece_keys uint64 KIND_COUNT 2 * BOARD_SIZE *
@@ -29,6 +29,43 @@ castling_keys ALL_CASTLING 1 + fill_keys
 en_passant_keys BOARD_SIZE fill_keys
 black_to_move_key 1 fill_keys
 
+private declare offsets int64 256
+
+for 0 KIND_COUNT i do
+    offsets PIECE_KINDS i char?? int64 i 2 * BOARD_SIZE * int64$$
+end
+
+func position_key position ptr@Position : uint64 in
+    position Position.key ??
+end
+
+func toggle_piece_key position ptr@Position square int64 kind char white bool : in
+    offsets kind int64 int64?? square + let index
+    if white ! then index BOARD_SIZE + let index end
+    position Position.key position position_key piece_keys index + ?? ^ !!
+end
+
+func set_castling position ptr@Position rights int64 : in
+    position Position.key position position_key
+        castling_keys position Position.castling ?? + ?? ^ castling_keys rights + ?? ^ !!
+    position Position.castling rights !!
+end
+
+func set_en_passant position ptr@Position square int64 : in
+    position Position.en_passant ?? let old
+    position position_key let key
+    if old NO_SQUARE != then key en_passant_keys old + ?? ^ let key end
+    if square NO_SQUARE != then key en_passant_keys square + ?? ^ let key end
+    position Position.key key !!
+    position Position.en_passant square !!
+end
+
+func finish_turn position ptr@Position en_passant int64 : in
+    if position Position.en_passant ?? en_passant != then position en_passant set_en_passant end
+    position Position.key position position_key black_to_move_key ?? ^ !!
+    position Position.white_to_move position Position.white_to_move ?? ! !!
+end
+
 private func pieces_key keys ptr@uint64 board Bitboard : uint64 in
     0 uint64 let key
 
@@ -40,7 +77,7 @@ private func pieces_key keys ptr@uint64 board Bitboard : uint64 in
     key
 end
 
-func position_key position ptr@Position : uint64 in
+func compute_key position ptr@Position : uint64 in
     castling_keys position Position.castling ?? + ?? let key
     piece_keys let keys
 

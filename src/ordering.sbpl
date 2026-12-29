@@ -87,6 +87,8 @@ func order_quiet_moves position ptr@Position moves ptr@Array@Move start int64 pl
     declare priorities int64 MAX_MOVES
     var move Move
 
+    ; Pseudo-legal lists can be longer. Leave any excess moves in generation order.
+    if count MAX_MOVES > then MAX_MOVES let count end
     for start count i do
         if position items i + forcing_move? then break end
         move items i + sizeof@Move memcpy

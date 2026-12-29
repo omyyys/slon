@@ -117,6 +117,7 @@ func read_fen position ptr@Position fen string : bool in
     end
 
     position Position.quiet_plies quiet_plies !!
+    position Position.key position compute_key !!
     position playable?
 end
 

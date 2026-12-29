@@ -1,0 +1,126 @@
+include "ordering.sbpl"
+
+private const TABLE_MOVE 0
+private const CAPTURES 1
+private const QUIETS 2
+private const LOSING_CAPTURES 3
+
+struct Picker in
+    moves Array@Move
+    deferred Array@Move
+    tried Array@Move
+    table_move Move
+    stage int64
+    index int64
+    ply int64
+end
+
+private declare pickers Picker MAX_DEPTH 1 +
+private declare empty_moves Move MAX_MOVES
+
+for 0 MAX_DEPTH 1 + ply do
+    pickers ply + let picker
+    picker Picker.moves empty_moves MAX_MOVES Array.append
+    picker Picker.deferred empty_moves MAX_MOVES Array.append
+    picker Picker.tried empty_moves MAX_MOVES Array.append
+    picker Picker.ply ply !!
+end
+
+func picker_at ply int64 : ptr@Picker in
+    pickers ply +
+end
+
+private func table_candidate? position ptr@Position entry ptr@Entry moves ptr@Array@Move : bool in
+    entry Entry.from ?? int64 entry Entry.to ?? int64 let from to
+    if from BOARD_SIZE >= to BOARD_SIZE >= || then false return end
+
+    position Position.white_to_move ?? let white
+    position white colour_board ?? let own
+    if own from has_square? ! own to has_square? || then false return end
+
+    position from kind_at let kind
+    if kind 'p' = then
+        if from file_of to file_of = then position moves to square_board pawn_pushes
+        else position moves pawn_captures end
+    elif kind 'k' = from to - abs 2 = && then
+        position moves castling_moves
+    else
+        entry Entry.promotion ?? NO_PROMOTION =
+        kind from position occupied_squares piece_attacks to has_square? && return
+    end
+
+    for 0 moves Array.len i do
+        if entry moves i Array.& entry_move? then true return end
+    end
+    false
+end
+
+func Picker.start picker ptr@Picker position ptr@Position entry ptr@Entry : in
+    picker Picker.moves Array.clear
+    picker Picker.deferred Array.clear
+    picker Picker.tried Array.clear
+    picker Picker.stage TABLE_MOVE !!
+    picker Picker.index 0 !!
+
+    picker Picker.table_move let move
+    move Move.from NO_SQUARE !!
+    if entry NULL != then
+        position entry picker Picker.moves table_candidate? let valid
+        picker Picker.moves Array.clear
+        if valid ! then return end
+
+        move Move.from entry Entry.from ?? int64 !!
+        move Move.to entry Entry.to ?? int64 !!
+        move Move.promotion entry Entry.promotion ?? !!
+        picker Picker.moves move 1 Array.append
+    end
+end
+
+; A cutoff can leave all later stages ungenerated.
+func Picker.next picker ptr@Picker position ptr@Position next ptr@Position : ptr@Move in
+    picker Picker.moves let moves
+    picker Picker.table_move let first
+
+    while true do
+        picker Picker.stage ?? let stage
+        if stage LOSING_CAPTURES = then picker Picker.deferred let moves end
+
+        if picker Picker.index ?? moves Array.len >= then
+            if stage LOSING_CAPTURES = then break end
+
+            if stage TABLE_MOVE = then
+                position moves generate_captures
+                position moves order_moves
+            elif stage CAPTURES = then
+                position moves generate_quiets
+                position moves 0 picker Picker.ply ?? order_quiet_moves
+            end
+
+            picker Picker.stage stage 1 + !!
+            picker Picker.index 0 !!
+            continue
+        end
+
+        moves picker Picker.index ?? Array.& let move
+        picker Picker.index dup ?? 1 + !!
+
+        if stage TABLE_MOVE != first Move.from ?? NO_SQUARE != && then
+            if move first same_squares? move Move.promotion ?? first Move.promotion ?? = && then continue end
+        end
+
+        if position move next try_move ! then continue end
+
+        if stage CAPTURES = then
+            if position move risky_capture? then
+                if position move next exchange_value 0 < then
+                    picker Picker.deferred move 1 Array.append
+                    continue
+                end
+            end
+        end
+
+        move return
+    end
+
+    NULL ptr@Move
+end

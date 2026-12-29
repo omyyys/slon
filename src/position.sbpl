@@ -1,95 +1,4 @@
-include "stdio.sbpl"
-include "bitboard.sbpl"
-
-; Uppercase pieces are white, lowercase pieces are black
-const EMPTY '.'
-const START_SQUARES "RNBQKBNRPPPPPPPP................................pppppppprnbqkbnr"
-
-; A kind is a lowercase piece
-const PIECE_KINDS "pnbrqk"
-const KIND_COUNT 6
-
-const NO_SQUARE -1
-const NO_PROMOTION '\0'
-
-const A1 0
-const E1 4
-const H1 7
-const A8 56
-const E8 60
-const H8 63
-
-const WHITE_KINGSIDE 1
-const WHITE_QUEENSIDE 2
-const BLACK_KINGSIDE 4
-const BLACK_QUEENSIDE 8
-const ALL_CASTLING 15
-
-; Every piece is on two boards, one for its kind and one for its colour.
-; The en passant square is the one a pawn just skipped, or NO_SQUARE.
-; The quiet plies are the moves by either side since the last capture or pawn move.
-struct Position in
-    pawns Bitboard
-    knights Bitboard
-    bishops Bitboard
-    rooks Bitboard
-    queens Bitboard
-    kings Bitboard
-    white Bitboard
-    black Bitboard
-    white_to_move bool
-    castling int64
-    en_passant int64
-    quiet_plies int64
-end
-
-struct Move in
-    from int64
-    to int64
-    promotion char
-end
-
-func kind_board position ptr@Position kind char : ptr@Bitboard in
-    if kind 'p' = then position Position.pawns
-    elif kind 'n' = then position Position.knights
-    elif kind 'b' = then position Position.bishops
-    elif kind 'r' = then position Position.rooks
-    elif kind 'q' = then position Position.queens
-    else position Position.kings end
-end
-
-func colour_board position ptr@Position white bool : ptr@Bitboard in
-    if white then position Position.white else position Position.black end
-end
-
-func pieces position ptr@Position kind char white bool : Bitboard in
-    position kind kind_board ?? position white colour_board ?? &
-end
-
-func occupied_squares position ptr@Position : Bitboard in
-    position Position.white ?? position Position.black ?? |
-end
-
-func occupied? position ptr@Position square int64 : bool in
-    position occupied_squares square has_square?
-end
-
-func king_square position ptr@Position white bool : int64 in
-    position 'k' white pieces lowest_square
-end
-
-func kind_at position ptr@Position square int64 : char in
-    for PIECE_KINDS KIND_COUNT kind do
-        if position kind kind_board ?? square has_square? then kind return end
-    end
-
-    EMPTY
-end
-
-func piece_at position ptr@Position square int64 : char in
-    position square kind_at let kind
-    if position Position.white ?? square has_square? then kind toupper else kind end
-end
+include "hash.sbpl"
 
 func add_square board ptr@Bitboard square int64 : in
     board board ?? square square_board | !!
@@ -100,11 +9,13 @@ func remove_square board ptr@Bitboard square int64 : in
 end
 
 func place_piece position ptr@Position square int64 kind char white bool : in
+    position square kind white toggle_piece_key
     position kind kind_board square add_square
     position white colour_board square add_square
 end
 
 func remove_piece position ptr@Position square int64 kind char white bool : in
+    position square kind white toggle_piece_key
     position kind kind_board square remove_square
     position white colour_board square remove_square
 end
@@ -122,6 +33,7 @@ func start_position position ptr@Position : in
     position Position.white_to_move true !!
     position Position.castling ALL_CASTLING !!
     position Position.en_passant NO_SQUARE !!
+    position Position.key position compute_key !!
 end
 
 ; Moving from or capturing on a king or rook square loses its castling rights
@@ -141,7 +53,7 @@ func play_move position ptr@Position move ptr@Move : in
 
     position Position.white_to_move ?? let white
     position from kind_at let kind
-    position to kind_at let captured
+    if position to occupied? then position to kind_at else EMPTY end let captured
     NO_SQUARE let en_passant
 
     position from kind white remove_piece
@@ -168,15 +80,14 @@ func play_move position ptr@Position move ptr@Move : in
     if kind 'p' = captured EMPTY != || then 0 else position Position.quiet_plies ?? 1 + end let quiet_plies
 
     from castling_lost to castling_lost | let lost
-    position Position.castling position Position.castling ?? lost ~ & !!
-    position Position.en_passant en_passant !!
+    position Position.castling ?? let rights
+    if rights lost & then position rights lost ~ & set_castling end
+    position en_passant finish_turn
     position Position.quiet_plies quiet_plies !!
-    position Position.white_to_move white ! !!
 end
 
 ; No position from before the pass can count as repeated after it
 func pass_turn position ptr@Position : in
-    position Position.white_to_move position Position.white_to_move ?? ! !!
-    position Position.en_passant NO_SQUARE !!
+    position NO_SQUARE finish_turn
     position Position.quiet_plies 0 !!
 end

@@ -32,7 +32,7 @@ func Game.begin_turn game ptr@Game : in
 
     ; Positions only differ by en passant if the capture is legal
     if position game Game.moves en_passant_possible? ! then
-        position Position.en_passant NO_SQUARE !!
+        position NO_SQUARE set_en_passant
     end
 
     game Game.history position 1 Array.append
@@ -54,6 +54,8 @@ func Game.in_check? game ptr@Game : bool in
 end
 
 func same_position? a ptr@Position b ptr@Position : bool in
+    if a position_key b position_key != then false return end
+
     for PIECE_KINDS KIND_COUNT kind do
         if a kind kind_board ?? b kind kind_board ?? != then false return end
     end

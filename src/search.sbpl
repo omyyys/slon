@@ -1,7 +1,7 @@
 include "math.sbpl"
 include "game.sbpl"
 include "evaluate.sbpl"
-include "ordering.sbpl"
+include "picker.sbpl"
 include "limits.sbpl"
 include "table.sbpl"
 
@@ -148,8 +148,19 @@ func Search.table_score search ptr@Search entry ptr@Entry depth int64 alpha int6
     score conclusive entry Entry.depth ?? int64 depth >= &&
 end
 
+private func has_legal_move? position ptr@Position moves ptr@Array@Move : bool in
+    position moves generate_moves
+    var next Position
+
+    for 0 moves Array.len i do
+        if position moves i Array.& next try_move then true return end
+    end
+
+    false
+end
+
 ; Outside check, a pawn off the king's rays cannot be pinned.
-private func stalemate? position ptr@Position : bool in
+private func stalemate? position ptr@Position moves ptr@Array@Move : bool in
     position Position.white_to_move ?? let white
     position white king_square let king
     position occupied_squares let occupied
@@ -166,10 +177,7 @@ private func stalemate? position ptr@Position : bool in
         targets without_lowest let targets
     end
 
-    var moves Array@Move
-    position moves legal_moves
-    moves Array.len 0 =
-    moves Array.free
+    position moves has_legal_move? !
 end
 
 ; Follows captures and promotions until none are left, so that no exchange is judged halfway.
@@ -177,35 +185,46 @@ end
 func Search.settle search ptr@Search position ptr@Position alpha int64 beta int64 : int64 in
     if search Search.enter_node ! then 0 return end
 
-    position position Position.white_to_move ?? in_check? let check
-    var moves Array@Move
-
-    if check then
-        position moves legal_moves
-        if moves Array.len 0 = then search Search.mated_score return end
+    search Search.ply let ply
+    if ply MAX_DEPTH <= then
+        search position alpha beta ply picker_at Picker.moves Search.settle_moves return
     end
 
-    if search position Search.drawn? then moves Array.free DRAW_SCORE return end
+    ; Forced replies can extend quiescence beyond the last regular ply.
+    var extra Array@Move
+    search position alpha beta extra Search.settle_moves
+    extra Array.free
+end
+
+private func Search.settle_moves search ptr@Search position ptr@Position alpha int64 beta int64 moves ptr@Array@Move : int64 in
+    position position Position.white_to_move ?? in_check? let check
+
+    if search position Search.drawn? then
+        if check then
+            if position moves has_legal_move? ! then search Search.mated_score return end
+        end
+        DRAW_SCORE return
+    end
 
     if check ! then
-        if position stalemate? then DRAW_SCORE return end
+        if position moves stalemate? then DRAW_SCORE return end
     end
 
     if check then INFINITE_SCORE neg else position evaluate end let best
-    if best beta >= then moves Array.free best return end
+    if best beta >= then best return end
     if best alpha > then best let alpha end
 
-    if check ! then position moves legal_captures end
-    if moves Array.len 0 = then best return end
+    if check then position moves generate_moves else position moves generate_captures end
+    if moves Array.len 0 = check ! && then best return end
+
     search Search.line position 1 Array.append
     position moves order_moves
 
     var next Position
 
     for 0 moves Array.len i do
-        next position sizeof@Position memcpy
         moves i Array.& let move
-        next move play_move
+        if position move next try_move ! then continue end
 
         if check ! position move risky_capture? && then
             if position move next exchange_value 0 < then
@@ -223,8 +242,7 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
 
     var last Position
     search Search.line last Array.pop drop
-    moves Array.free
-    best
+    if best INFINITE_SCORE neg = then search Search.mated_score else best end
 end
 
 func has_pieces? position ptr@Position white bool : bool in
@@ -307,55 +325,46 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         if conclusive then score return end
     end
 
-    var moves Array@Move
-    position moves legal_moves
-
-    if moves Array.len 0 = then
-        if position position Position.white_to_move ?? in_check? then search Search.mated_score else DRAW_SCORE end return
+    search Search.ply let ply
+    ply picker_at let picker
+    if drawn then
+        if position position Position.white_to_move ?? in_check? then
+            if position picker Picker.moves has_legal_move? ! then search Search.mated_score return end
+        end
+        DRAW_SCORE return
     end
 
-    if drawn then moves Array.free DRAW_SCORE return end
-
     beta alpha - 1 > let pv
-    if search position depth beta pv Search.early_cutoff? then moves Array.free beta return end
+    if search position depth beta pv Search.early_cutoff? then
+        if position picker Picker.moves stalemate? then DRAW_SCORE else beta end return
+    end
 
-    position moves order_moves
-    position moves defer_losing_captures
-    if entry NULL != then moves entry put_table_move_first end
-    search Search.ply let ply
+    picker position key find_entry Picker.start
     search Search.line position 1 Array.append
 
     var next Position
     var best_move Move
     INFINITE_SCORE neg let best
     alpha let original_alpha
-    false let quiet_ordered
     position depth beta pv quiet_limit let limit
-    0 let quiet_tried
-    0 let tried
+    picker Picker.tried let tried
+    0 let count
 
-    for 0 moves Array.len i do
-        ; The table move may be a quiet one before the captures
-        if quiet_ordered ! i 0 > entry NULL = || && then
-            if position moves i Array.& forcing_move? ! then
-                position moves i ply order_quiet_moves
-                true let quiet_ordered
-            end
-        end
-
-        next position sizeof@Position memcpy
-        moves i Array.& let move
-        next move play_move
+    while true do
+        picker position next Picker.next let move
+        if move NULL = then break end
+        count let i
+        count 1 + let count
 
         0 let reduction
-        if position move forcing_move? ! then
-            if quiet_tried limit >= best LONGEST_MATE MATE_SCORE - > && then
+        position move forcing_move? ! let quiet
+        if quiet then
+            if tried Array.len limit >= best LONGEST_MATE MATE_SCORE - > && then
                 if move position Position.white_to_move ?? ply quiet_priority 0 <= then
                     if next next Position.white_to_move ?? in_check? ! then continue end
                 end
             end
 
-            quiet_tried 1 + let quiet_tried
             if position next depth i reducible? then
                 move position Position.white_to_move ?? ply quiet_priority let priority
                 depth i pv priority late_reduction let reduction
@@ -385,19 +394,19 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
 
         if score alpha > then score let alpha end
 
-        ; Only searched moves can receive a history penalty.
-        if tried i != then moves tried Array.& move sizeof@Move memcpy end
+        if quiet then tried move 1 Array.append end
         if alpha beta >= then
-            position moves tried ply depth remember_cutoff
+            if quiet then position tried tried Array.len 1 - ply depth remember_cutoff end
             break
         end
-
-        tried 1 + let tried
     end
 
     var last Position
     search Search.line last Array.pop drop
-    moves Array.free
+
+    if count 0 = then
+        if position position Position.white_to_move ?? in_check? then search Search.mated_score else DRAW_SCORE end return
+    end
 
     if search Search.stopped ?? ! then
         if best beta >= then LOWER_BOUND elif best original_alpha <= then UPPER_BOUND else EXACT_SCORE end let bound
@@ -495,7 +504,8 @@ func Search.run search ptr@Search game ptr@Game : in
     search Search.line game Game.history Array.items Array.append
     search Search.root_length search Search.line Array.len !!
 
-    var moves Array@Move
+    0 picker_at Picker.moves let moves
+    moves Array.clear
     moves game Game.moves Array.items Array.append
     position moves order_moves
     position moves defer_losing_captures
@@ -522,6 +532,4 @@ func Search.run search ptr@Search game ptr@Game : in
         if previous search Search.best same_squares? then steady 1 + else 0 end let steady
         if search steady Search.target_reached? then break end
     end
-
-    moves Array.free
 end
