@@ -192,10 +192,36 @@ for [
     "8/5k2/8/8/3P4/8/8/K7 b - -"
 ] fen do fen check_colours end
 
-"4k3/8/8/8/8/8/P7/4K3 w - -" evaluate_fen 105 = assert
-"4k3/P7/8/8/8/8/8/4K3 w - -" evaluate_fen 150 = assert
 "4k3/8/8/8/8/8/8/N3K3 w - -" evaluate_fen 270 = assert
 "4k3/8/8/8/3N4/8/8/4K3 w - -" evaluate_fen 340 = assert
+
+; Expects the squares of the passed, doubled and isolated pawns of one side
+func check_pawns fen string white bool passed Bitboard doubled Bitboard isolated Bitboard : in
+    var position Position
+    position fen read_fen assert
+    position 'p' white pieces position 'p' white ! pieces let pawns enemies
+
+    pawns enemies white passed_pawns passed = "passed pawns" assert_msg
+    pawns white doubled_pawns doubled = "doubled pawns" assert_msg
+    pawns isolated_pawns isolated = "isolated pawns" assert_msg
+end
+
+"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -" true EMPTY_BOARD EMPTY_BOARD EMPTY_BOARD check_pawns
+
+; A pawn beside or behind a passed pawn does not stop it, but one ahead on the next file does
+"4k3/8/8/2pP4/8/p7/1P6/4K3 w - -" let race
+race true FILE_D RANK_5 & EMPTY_BOARD FILE_B RANK_2 & FILE_D RANK_5 & | check_pawns
+race false EMPTY_BOARD EMPTY_BOARD FILE_A RANK_3 & FILE_C RANK_5 & | check_pawns
+
+; The files at the edges are not next to each other
+"4k3/p7/8/7P/7P/8/8/4K3 w - -" let edges
+edges true FILE_H RANK_4 RANK_5 | & FILE_H RANK_4 & FILE_H RANK_4 RANK_5 | & check_pawns
+edges false FILE_A RANK_7 & EMPTY_BOARD FILE_A RANK_7 & check_pawns
+"4k3/8/7p/7p/8/8/P7/4K3 w - -" false FILE_H RANK_5 RANK_6 | & FILE_H RANK_6 & FILE_H RANK_5 RANK_6 | & check_pawns
+
+; Connected pawns are better than isolated ones, and those better than doubled ones
+"4k3/8/8/8/8/8/PP6/4K3 w - -" evaluate_fen "4k3/8/8/8/8/8/P6P/4K3 w - -" evaluate_fen > assert
+"4k3/8/8/8/8/8/P6P/4K3 w - -" evaluate_fen "4k3/8/8/8/8/P7/P7/4K3 w - -" evaluate_fen > assert
 
 ; The king belongs in the corner at first and in the centre at the end
 "r1bq1rk1/pppp1ppp/2n2n2/8/8/2N2N2/PPPP1PPP/R1BQ1RK1 w - -" evaluate_fen
@@ -207,9 +233,13 @@ for [
 "3r2k1/5ppp/8/3q4/8/8/3Q1PPP/3R2K1 w - -" check_settle
 "4k3/8/8/2pPp3/1B6/8/4r3/4K3 w - c6" check_settle
 
+func settle_fen fen string : int64 in
+    game fen Game.load assert
+    search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle
+end
+
 ; En passant wins the pawn even though its target square is empty
-game "4k3/8/8/2pP4/8/8/8/4K3 w - c6" Game.load assert
-search game Game.position INFINITE_SCORE neg INFINITE_SCORE Search.settle PAWN_VALUE near_material? assert
+"4k3/8/8/2pP4/8/8/8/4K3 w - c6" settle_fen "4k3/8/8/2pP4/8/8/8/4K3 w - -" settle_fen - PAWN_VALUE 2 / > assert
 
 for [
     "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -"

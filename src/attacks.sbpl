@@ -114,3 +114,24 @@ func pawn_attacks pawns Bitboard white bool : Bitboard in
     pawns white pawns_forward let ahead
     ahead east ahead west |
 end
+
+; Every square ahead of a pawn on its own file
+func pawn_paths pawns Bitboard white bool : Bitboard in
+    if white then pawns north fill_north else pawns south fill_south end
+end
+
+; No enemy pawn can stop a passed pawn or capture it on its way
+func passed_pawns pawns Bitboard enemies Bitboard white bool : Bitboard in
+    enemies white ! pawn_paths let guarded
+    pawns guarded guarded east | guarded west | ~ &
+end
+
+; Only the pawns that have another one ahead of them
+func doubled_pawns pawns Bitboard white bool : Bitboard in
+    pawns pawns white ! pawn_paths &
+end
+
+func isolated_pawns pawns Bitboard : Bitboard in
+    pawns fill_north fill_south let files
+    pawns files east files west | ~ &
+end

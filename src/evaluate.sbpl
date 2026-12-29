@@ -1,3 +1,4 @@
+include "attacks.sbpl"
 include "position.sbpl"
 
 ; Scores are in hundredths of a pawn
@@ -6,6 +7,9 @@ const KNIGHT_VALUE 320
 const BISHOP_VALUE 330
 const ROOK_VALUE 500
 const QUEEN_VALUE 900
+
+const DOUBLED_PENALTY 5
+const ISOLATED_PENALTY 8
 
 ; Every minor piece on the board counts one, a rook two and a queen four
 const FULL_PHASE 24
@@ -21,6 +25,18 @@ const FULL_PHASE 24
       5  10  10 -20 -20  10  10   5
       0   0   0   0   0   0   0   0
 ] drop let pawn_squares
+
+; A passed pawn gains this as well
+[
+      0   0   0   0   0   0   0   0
+    100 100 100 100 100 100 100 100
+     60  60  60  60  60  60  60  60
+     35  35  35  35  35  35  35  35
+     20  20  20  20  20  20  20  20
+     10  10  10  10  10  10  10  10
+      5   5   5   5   5   5   5   5
+      0   0   0   0   0   0   0   0
+] drop let passed_squares
 
 [
     -50 -40 -30 -30 -30 -30 -40 -50
@@ -138,6 +154,16 @@ func placement_score position ptr@Position white bool : int64 in
     score
 end
 
+func pawn_structure_score position ptr@Position white bool : int64 in
+    position 'p' white pieces position 'p' white ! pieces let pawns enemies
+    pawns white doubled_pawns let doubled
+    pawns enemies white passed_pawns doubled ~ & let passed
+
+    passed passed_squares white square_score
+    doubled count_squares DOUBLED_PENALTY * -
+    pawns isolated_pawns count_squares ISOLATED_PENALTY * -
+end
+
 ; Falls from FULL_PHASE to zero as the pieces are exchanged
 func game_phase position ptr@Position : int64 in
     position Position.knights ?? position Position.bishops ?? | count_squares
@@ -158,6 +184,7 @@ end
 func side_score position ptr@Position white bool phase int64 : int64 in
     position white material_score
     position white placement_score +
+    position white pawn_structure_score +
     position white phase king_score +
 end
 

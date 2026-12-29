@@ -52,6 +52,18 @@ func south Bitboard : Bitboard in 8 >> end
 func east Bitboard : Bitboard in FILE_H ~ & 1 << end
 func west Bitboard : Bitboard in FILE_A ~ & 1 >> end
 
+func fill_north board Bitboard : Bitboard in
+    board board 8 << | let board
+    board board 16 << | let board
+    board board 32 << |
+end
+
+func fill_south board Bitboard : Bitboard in
+    board board 8 >> | let board
+    board board 16 >> | let board
+    board board 32 >> |
+end
+
 func without_lowest board Bitboard : Bitboard in
     board board LOWEST_BIT - &
 end
