@@ -1,0 +1,99 @@
+include "board.sbpl"
+
+; Scores are in hundredths of a pawn
+const PAWN_VALUE 100
+const KNIGHT_VALUE 320
+const BISHOP_VALUE 330
+const ROOK_VALUE 500
+const QUEEN_VALUE 900
+
+; What a white piece gains by standing on each square. The first row is the eighth rank.
+[
+      0   0   0   0   0   0   0   0
+     50  50  50  50  50  50  50  50
+     10  10  20  30  30  20  10  10
+      5   5  10  25  25  10   5   5
+      0   0   0  20  20   0   0   0
+      5  -5 -10   0   0 -10  -5   5
+      5  10  10 -20 -20  10  10   5
+      0   0   0   0   0   0   0   0
+] drop let pawn_squares
+
+[
+    -50 -40 -30 -30 -30 -30 -40 -50
+    -40 -20   0   0   0   0 -20 -40
+    -30   0  10  15  15  10   0 -30
+    -30   5  15  20  20  15   5 -30
+    -30   0  15  20  20  15   0 -30
+    -30   5  10  15  15  10   5 -30
+    -40 -20   0   5   5   0 -20 -40
+    -50 -40 -30 -30 -30 -30 -40 -50
+] drop let knight_squares
+
+[
+    -20 -10 -10 -10 -10 -10 -10 -20
+    -10   0   0   0   0   0   0 -10
+    -10   0   5  10  10   5   0 -10
+    -10   5   5  10  10   5   5 -10
+    -10   0  10  10  10  10   0 -10
+    -10  10  10  10  10  10  10 -10
+    -10   5   0   0   0   0   5 -10
+    -20 -10 -10 -10 -10 -10 -10 -20
+] drop let bishop_squares
+
+[
+      0   0   0   0   0   0   0   0
+      5  10  10  10  10  10  10   5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+     -5   0   0   0   0   0   0  -5
+      0   0   0   5   5   0   0   0
+] drop let rook_squares
+
+[
+    -20 -10 -10  -5  -5 -10 -10 -20
+    -10   0   0   0   0   0   0 -10
+    -10   0   5   5   5   5   0 -10
+     -5   0   5   5   5   5   0  -5
+     -5   0   5   5   5   5   0  -5
+    -10   0   5   5   5   5   0 -10
+    -10   0   0   0   0   0   0 -10
+    -20 -10 -10  -5  -5 -10 -10 -20
+] drop let queen_squares
+
+func kind_value kind char : int64 in
+    if kind 'p' = then PAWN_VALUE
+    elif kind 'n' = then KNIGHT_VALUE
+    elif kind 'b' = then BISHOP_VALUE
+    elif kind 'r' = then ROOK_VALUE
+    elif kind 'q' = then QUEEN_VALUE
+    else 0 end
+end
+
+func kind_squares kind char : ptr@int64 in
+    if kind 'p' = then pawn_squares
+    elif kind 'n' = then knight_squares
+    elif kind 'b' = then bishop_squares
+    elif kind 'r' = then rook_squares
+    else queen_squares end
+end
+
+; Material and placement from White's point of view. The king depends on the current phase.
+declare piece_scores int64 KIND_COUNT 2 * BOARD_SIZE *
+declare phase_weights int64 256
+
+for "pnbrq" 5 kind do
+    kind kind_squares let squares
+    for 0 BOARD_SIZE square do
+        kind kind_value squares square int64?? + let score
+        piece_scores square A8 ^ kind true piece_index score int64$$
+        piece_scores square kind false piece_index score neg int64$$
+    end
+end
+
+phase_weights 'n' int64 1 int64$$
+phase_weights 'b' int64 1 int64$$
+phase_weights 'r' int64 2 int64$$
+phase_weights 'q' int64 4 int64$$

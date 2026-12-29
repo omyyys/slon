@@ -29,19 +29,11 @@ castling_keys ALL_CASTLING 1 + fill_keys
 en_passant_keys BOARD_SIZE fill_keys
 black_to_move_key 1 fill_keys
 
-private declare offsets int64 256
-
-for 0 KIND_COUNT i do
-    offsets PIECE_KINDS i char?? int64 i 2 * BOARD_SIZE * int64$$
-end
-
 func position_key position ptr@Position : uint64 in
     position Position.key ??
 end
 
-func toggle_piece_key position ptr@Position square int64 kind char white bool : in
-    offsets kind int64 int64?? square + let index
-    if white ! then index BOARD_SIZE + let index end
+func toggle_piece_key position ptr@Position index int64 : in
     position Position.key position position_key piece_keys index + ?? ^ !!
 end
 

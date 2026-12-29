@@ -63,6 +63,28 @@ func full_search search ptr@Search position ptr@Position depth int64 : int64 in
     best
 end
 
+func count_piece_score position ptr@Position white bool : int64 in
+    0 let score
+
+    for "pnbrq" 5 kind do
+        position kind white pieces let board
+        score board count_squares kind kind_value * +
+        board kind kind_squares white square_score + let score
+    end
+
+    score
+end
+
+func check_piece_score position ptr@Position : in
+    position true count_piece_score position false count_piece_score -
+    position Position.piece_score ?? = "incremental piece score mismatch" assert_msg
+
+    position Position.knights ?? position Position.bishops ?? | count_squares
+    position Position.rooks ?? count_squares 2 * +
+    position Position.queens ?? count_squares 4 * +
+    position Position.phase ?? = "incremental phase mismatch" assert_msg
+end
+
 func check_picker position ptr@Position moves ptr@Array@Move entry ptr@Entry : in
     0 picker_at let picker
     picker position entry Picker.start
@@ -76,6 +98,7 @@ func check_picker position ptr@Position moves ptr@Array@Move entry ptr@Entry : i
 
         if count 0 = entry NULL != && then entry move entry_move? assert end
         next position_key next compute_key = "incremental hash mismatch" assert_msg
+        next check_piece_score
 
         false let found
         for 0 moves Array.len i do
@@ -139,6 +162,7 @@ func check_captures position ptr@Position depth int64 : int64 in
     var moves Array@Move
     var captures Array@Move
     position position_key position compute_key = assert
+    position check_piece_score
     position moves legal_moves
     position captures legal_captures
     position moves NULL ptr@Entry check_picker
@@ -245,6 +269,20 @@ func evaluate_fen fen string : int64 in
     position fen read_fen assert
     position evaluate
 end
+
+func check_promotion_phase : in
+    game "1nbqkbnr/Pppppppp/8/8/8/8/1PPPPPPP/RNBQKBNR w KQk -" Game.load assert
+    game "a8=Q" Game.play_line
+    game Game.position check_piece_score
+    game Game.position Position.phase ?? FULL_PHASE > assert
+    game Game.position game_phase FULL_PHASE = assert
+
+    game "Nc6 Qxc8" Game.play_line
+    game Game.position check_piece_score
+    game Game.position game_phase FULL_PHASE = assert
+end
+
+check_promotion_phase
 
 ; Swapping the colours and turning the board around must not change the score
 func check_colours fen string : in
@@ -604,6 +642,7 @@ var passed Position
 passed "4k3/8/8/2pP4/8/8/8/4K2R w K c6" read_fen assert
 passed Position.quiet_plies 7 !!
 passed pass_turn
+passed check_piece_score
 passed position_key passed compute_key = assert
 passed position_key "4k3/8/8/2pP4/8/8/8/4K2R b K -" fen_key = assert
 passed Position.quiet_plies ?? 0 = assert

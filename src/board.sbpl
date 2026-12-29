@@ -42,6 +42,8 @@ struct Position in
     en_passant int64
     quiet_plies int64
     key uint64
+    piece_score int64
+    phase int64
 end
 
 struct Move in
@@ -90,4 +92,15 @@ end
 func piece_at position ptr@Position square int64 : char in
     position square kind_at let kind
     if position Position.white ?? square has_square? then kind toupper else kind end
+end
+
+private declare offsets int64 256
+
+for 0 KIND_COUNT i do
+    offsets PIECE_KINDS i char?? int64 i 2 * BOARD_SIZE * int64$$
+end
+
+func piece_index square int64 kind char white bool : int64 in
+    offsets kind int64 int64?? square +
+    if white ! then BOARD_SIZE + end
 end

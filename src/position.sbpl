@@ -1,4 +1,5 @@
 include "hash.sbpl"
+include "scores.sbpl"
 
 func add_square board ptr@Bitboard square int64 : in
     board board ?? square square_board | !!
@@ -9,13 +10,19 @@ func remove_square board ptr@Bitboard square int64 : in
 end
 
 func place_piece position ptr@Position square int64 kind char white bool : in
-    position square kind white toggle_piece_key
+    square kind white piece_index let index
+    position index toggle_piece_key
+    position Position.piece_score dup ?? piece_scores index int64?? + !!
+    position Position.phase dup ?? phase_weights kind int64 int64?? + !!
     position kind kind_board square add_square
     position white colour_board square add_square
 end
 
 func remove_piece position ptr@Position square int64 kind char white bool : in
-    position square kind white toggle_piece_key
+    square kind white piece_index let index
+    position index toggle_piece_key
+    position Position.piece_score dup ?? piece_scores index int64?? - !!
+    position Position.phase dup ?? phase_weights kind int64 int64?? - !!
     position kind kind_board square remove_square
     position white colour_board square remove_square
 end
