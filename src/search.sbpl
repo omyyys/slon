@@ -12,6 +12,10 @@ const LONGEST_MATE 1000
 
 const INFINITE_SCORE 1000000
 
+; Null-move pruning only needs a rough answer, so it searches this much less deeply
+const PASS_REDUCTION 2
+const PASS_MIN_DEPTH 3
+
 ; Looking at the clock or the input takes a system call, so it only happens once in this many nodes
 const NODES_PER_CHECK 256
 
@@ -160,6 +164,34 @@ func Search.settle search ptr@Search position ptr@Position alpha int64 beta int6
     best
 end
 
+func has_pieces? position ptr@Position white bool : bool in
+    position Position.pawns ?? position Position.kings ?? | ~ position white colour_board ?? & any?
+end
+
+; Whether the score stays at least beta even if the side to move gives up its turn, so that a real move
+; surely does as well. With only pawns left, having to move can be a disadvantage.
+; Two passes in a row are impossible, because the evaluation cannot favour both sides.
+func Search.pass_holds? search ptr@Search position ptr@Position depth int64 beta int64 : bool in
+    if depth PASS_MIN_DEPTH < beta abs MATE_SCORE LONGEST_MATE - >= || then false return end
+
+    position Position.white_to_move ?? let white
+    if position white has_pieces? ! then false return end
+    if position evaluate beta < then false return end
+    if position white in_check? then false return end
+
+    var next Position
+    next position sizeof@Position memcpy
+    next pass_turn
+
+    search Search.line position 1 Array.append
+    search next depth 1 - PASS_REDUCTION - beta neg beta neg 1 + Search.visit neg let score
+
+    var last Position
+    search Search.line last Array.pop drop
+
+    score beta >=
+end
+
 ; Negamax with alpha-beta pruning. The score is from the view of the side to move,
 ; and only exact when it lies between alpha and beta.
 func Search.visit search ptr@Search position ptr@Position depth int64 alpha int64 beta int64 : int64 in
@@ -184,6 +216,7 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     end
 
     if drawn then moves Array.free DRAW_SCORE return end
+    if search position depth beta Search.pass_holds? then moves Array.free beta return end
 
     position moves order_moves
     if entry NULL != then moves entry put_table_move_first end

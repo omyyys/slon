@@ -173,3 +173,10 @@ func play_move position ptr@Position move ptr@Move : in
     position Position.quiet_plies quiet_plies !!
     position Position.white_to_move white ! !!
 end
+
+; No position from before the pass can count as repeated after it
+func pass_turn position ptr@Position : in
+    position Position.white_to_move position Position.white_to_move ?? ! !!
+    position Position.en_passant NO_SQUARE !!
+    position Position.quiet_plies 0 !!
+end
