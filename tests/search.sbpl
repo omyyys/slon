@@ -319,6 +319,66 @@ original find_entry Entry.score ?? int64 -25 = assert
 original any_move 40 EXACT_SCORE 4 store_entry
 original find_entry Entry.score ?? int64 40 = assert
 
+func check_order game ptr@Game expected string index int64 : in
+    declare text char MOVE_TEXT_SIZE
+    text game Game.moves index Array.& write_move
+    text expected streq? expected assert_msg
+end
+
+; The newest killer comes first, then the older one, then the moves with the best history
+clear_history
+game Game.start
+game Game.moves Array.len let move_count
+game Game.moves "a2a3" find_move true 50 change_history
+game Game.moves "h2h3" find_move true 90 change_history
+game Game.moves "b1c3" find_move true -10 change_history
+game Game.moves "e2e4" find_move false 500 change_history
+game Game.moves "d2d4" find_move 3 add_killer
+game Game.moves "g1f3" find_move 3 add_killer
+game Game.moves "g1f3" find_move 3 add_killer
+game Game.moves "c2c4" find_move 4 add_killer
+game Game.position game Game.moves 0 3 order_quiet_moves
+game "g1f3" 0 check_order
+game "d2d4" 1 check_order
+game "h2h3" 2 check_order
+game "a2a3" 3 check_order
+game "b1c3" move_count 1 - check_order
+
+for [ "e2e4" "c2c4" "a2a4" "b1a3" ] text do
+    game Game.moves text find_move NULL != "ordering lost a move" assert_msg
+end
+
+; Moves before the start stay where they are
+game Game.start
+game Game.moves 0 Array.& let first_move
+var kept Move
+kept first_move sizeof@Move memcpy
+game Game.position game Game.moves 1 3 order_quiet_moves
+kept first_move same_squares? assert
+game "g1f3" 1 check_order
+
+; The move that ended the search rises, and the ones tried before it fall
+clear_history
+game Game.start
+game Game.position game Game.moves 2 0 4 remember_cutoff
+game Game.moves 2 Array.& true 1 quiet_priority 0 > assert
+game Game.moves 0 Array.& true 1 quiet_priority 0 < assert
+game Game.moves 3 Array.& true 1 quiet_priority 0 = assert
+game Game.moves 2 Array.& false 1 quiet_priority 0 = assert
+
+; History never outranks a killer
+for 0 100 i do game Game.moves 2 Array.& true HISTORY_LIMIT change_history end
+game Game.moves 2 Array.& true 1 quiet_priority HISTORY_LIMIT <= assert
+for 0 100 i do game Game.moves 2 Array.& true HISTORY_LIMIT neg change_history end
+game Game.moves 2 Array.& true 1 quiet_priority HISTORY_LIMIT neg >= assert
+
+; Captures are left to their own ordering
+clear_history
+game "4k3/8/8/3q4/4P3/8/8/4K3 w - -" Game.load assert
+game Game.moves "e4d5" find_move let capture
+game Game.position game Game.moves capture game Game.moves 0 Array.& - sizeof@Move / 0 4 remember_cutoff
+capture true 0 quiet_priority 0 = assert
+
 ; A mate in two that comes from the table is still three plies away, and one ply away after two moves
 "7k/8/8/8/8/8/R7/1R4K1 w - -" let ladder
 game ladder Game.load assert

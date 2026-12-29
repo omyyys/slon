@@ -1,0 +1,52 @@
+include "position.sbpl"
+include "limits.sbpl"
+
+; History scores stay between minus this and this
+const HISTORY_LIMIT 16384
+
+; A deeper search proves more, so this is multiplied by the depth twice
+const HISTORY_BONUS 16
+
+const KILLERS_PER_PLY 2
+
+; How often moving between two squares was good enough to end the search of a position, for each colour
+private declare history int64 2 BOARD_SIZE * BOARD_SIZE *
+
+; The last quiet moves that did so at each distance from the root
+private declare killers Move MAX_DEPTH 1 + KILLERS_PER_PLY *
+
+func clear_history : in
+    history 0 sizeof(int64) 2 * BOARD_SIZE * BOARD_SIZE * memset
+    killers 0 sizeof@Move MAX_DEPTH 1 + * KILLERS_PER_PLY * memset
+end
+
+private func history_entry move ptr@Move white bool : ptr@int64 in
+    history white BOARD_SIZE * move Move.from ?? + BOARD_SIZE * + move Move.to ?? +
+end
+
+func same_squares? a ptr@Move b ptr@Move : bool in
+    a Move.from ?? b Move.from ?? = a Move.to ?? b Move.to ?? = &&
+end
+
+func quiet_priority move ptr@Move white bool ply int64 : int64 in
+    killers ply KILLERS_PER_PLY * + let killer
+
+    if move killer same_squares? then HISTORY_LIMIT 2 + return end
+    if move killer 1 + same_squares? then HISTORY_LIMIT 1 + return end
+    move white history_entry ??
+end
+
+; The further a score already is from zero, the less it grows, so it never passes the limit
+func change_history move ptr@Move white bool bonus int64 : in
+    move white history_entry let entry
+    entry ?? let score
+    entry score bonus + score bonus abs * HISTORY_LIMIT / - !!
+end
+
+func add_killer move ptr@Move ply int64 : in
+    killers ply KILLERS_PER_PLY * + let killer
+    if move killer same_squares? then return end
+
+    killer 1 + killer sizeof@Move memcpy
+    killer move sizeof@Move memcpy
+end

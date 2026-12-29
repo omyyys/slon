@@ -1,6 +1,10 @@
 include "moves.sbpl"
 include "evaluate.sbpl"
 include "table.sbpl"
+include "history.sbpl"
+
+; No position has more than 218 legal moves
+const MAX_MOVES 218
 
 func swap_moves a ptr@Move b ptr@Move : in
     var saved Move
@@ -46,6 +50,48 @@ func order_moves position ptr@Position moves ptr@Array@Move : in
 
             sorted 1 + let sorted
         end
+    end
+end
+
+; Only for the quiet moves, which start at the index
+func order_quiet_moves position ptr@Position moves ptr@Array@Move start int64 ply int64 : in
+    position Position.white_to_move ?? let white
+    moves Array.items let items count
+    declare priorities int64 MAX_MOVES
+    var move Move
+
+    for start count i do
+        move items i + sizeof@Move memcpy
+        move white ply quiet_priority let priority
+        i let place
+
+        while place start > do
+            if priorities place 1 - + ?? priority >= then break end
+            priorities place + priorities place 1 - + ?? !!
+            items place + items place 1 - + sizeof@Move memcpy
+            place 1 - let place
+        end
+
+        priorities place + priority !!
+        items place + move sizeof@Move memcpy
+    end
+end
+
+; Rewards a quiet move that ended the search, and lowers the ones that were tried before it in vain
+func remember_cutoff position ptr@Position moves ptr@Array@Move index int64 ply int64 depth int64 : in
+    moves index Array.& let move
+    if position move forcing_move? then return end
+
+    position Position.white_to_move ?? let white
+    depth depth * HISTORY_BONUS * let bonus
+    if bonus HISTORY_LIMIT > then HISTORY_LIMIT let bonus end
+
+    move ply add_killer
+    move white bonus change_history
+
+    for 0 index i do
+        moves i Array.& let earlier
+        if position earlier forcing_move? ! then earlier white bonus neg change_history end
     end
 end
 

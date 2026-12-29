@@ -12,8 +12,6 @@ const LONGEST_MATE 1000
 
 const INFINITE_SCORE 1000000
 
-const MAX_DEPTH 64
-
 ; Looking at the clock or the input takes a system call, so it only happens once in this many nodes
 const NODES_PER_CHECK 256
 
@@ -189,14 +187,24 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
 
     position moves order_moves
     if entry NULL != then moves entry put_table_move_first end
+    search Search.ply let ply
     search Search.line position 1 Array.append
 
     var next Position
     var best_move Move
     INFINITE_SCORE neg let best
     alpha let original_alpha
+    false let quiet_ordered
 
     for 0 moves Array.len i do
+        ; The table move may be a quiet one before the captures
+        if quiet_ordered ! i 0 > entry NULL = || && then
+            if position moves i Array.& forcing_move? ! then
+                position moves i ply order_quiet_moves
+                true let quiet_ordered
+            end
+        end
+
         next position sizeof@Position memcpy
         next moves i Array.& play_move
         search next depth 1 - beta neg alpha neg Search.visit neg let score
@@ -208,7 +216,11 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         end
 
         if score alpha > then score let alpha end
-        if alpha beta >= then break end
+
+        if alpha beta >= then
+            position moves i ply depth remember_cutoff
+            break
+        end
     end
 
     var last Position
@@ -261,6 +273,7 @@ func Search.run search ptr@Search game ptr@Game : in
     search Search.depth 0 !!
     search Search.score 0 !!
     search Search.line Array.clear
+    clear_history
     search Search.line game Game.history Array.items Array.append
     search Search.root_length search Search.line Array.len !!
 
