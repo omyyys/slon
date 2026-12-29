@@ -325,7 +325,36 @@ for [
 ] fen do fen check_colours end
 
 "4k3/8/8/8/8/8/8/N3K3 w - -" evaluate_fen 252 = assert
-"4k3/8/8/8/3N4/8/8/4K3 w - -" evaluate_fen 341 = assert
+"4k3/8/8/8/3N4/8/8/4K3 w - -" evaluate_fen 342 = assert
+
+func check_feature fen string feature int64 expected int64 : in
+    var position Position
+    declare counts int64 FEATURE_COUNT
+    position fen read_fen assert
+    position counts evaluation_scores drop drop
+    counts feature int64?? expected = fen assert_msg
+end
+
+"4k3/8/8/8/8/8/2P5/N3K3 w - -" RESTRICTED -1 check_feature
+"6k1/8/8/5N2/8/8/5PPP/6K1 w - -" let kingside
+kingside SPACE 4 check_feature
+kingside WEAK_RING 1 check_feature
+kingside SHIELD 3 check_feature
+kingside PHALANX 2 check_feature
+"4k3/8/4n3/4P3/8/8/8/4K3 w - -" BLOCKED_PASSER -1 check_feature
+
+"4k3/8/8/4n3/3P4/2P5/8/4K3 b - -" let pawn_attack
+pawn_attack SUPPORTED 1 check_feature
+pawn_attack PAWN_THREAT 1 check_feature
+pawn_attack HANGING 1 check_feature
+"4k3/8/5p2/4n3/3P4/2P5/8/4K3 b - -" HANGING 0 check_feature
+
+"4k3/8/4r3/8/3N4/2P5/8/K7 w - -" let knight_attack
+knight_attack MINOR_THREAT 1 check_feature
+knight_attack DEFENDED_MINOR 1 check_feature
+knight_attack OPEN_ROOK -1 check_feature
+"4k3/8/8/8/8/8/PP6/R1B1KB1R w - -" BISHOP_PAIR 1 check_feature
+"4k3/4p3/8/8/8/8/8/2B1B2K w - -" BISHOP_PAIR 0 check_feature
 
 ; Expects the squares of the passed, doubled and isolated pawns of one side
 func check_pawns fen string white bool passed Bitboard doubled Bitboard isolated Bitboard : in
@@ -359,7 +388,8 @@ edges false FILE_A RANK_7 & EMPTY_BOARD FILE_A RANK_7 & check_pawns
 func check_activity fen string white bool mobility int64 end_mobility int64 danger int64 : in
     var position Position
     position fen read_fen assert
-    position white activity_scores let found_mobility found_end_mobility found_danger
+    var activity Activity
+    position white activity activity_scores let found_mobility found_end_mobility found_danger
     found_mobility mobility = "mobility" assert_msg
     found_end_mobility end_mobility = "endgame mobility" assert_msg
     found_danger danger = "danger" assert_msg

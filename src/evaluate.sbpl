@@ -36,10 +36,31 @@ func square_score board Bitboard squares ptr@int64 white bool : int64 in
     score
 end
 
-func pawn_structure_scores position ptr@Position white bool : int64 int64 in
+const RESTRICTED 0
+const SPACE 1
+const WEAK_RING 2
+const SHIELD 3
+const SUPPORTED 4
+const PHALANX 5
+const BLOCKED_PASSER 6
+const PAWN_THREAT 7
+const MINOR_THREAT 8
+const HANGING 9
+const BISHOP_PAIR 10
+const DEFENDED_MINOR 11
+const OPEN_ROOK 12
+const FEATURE_COUNT 13
+
+[ 10 3 14 10 4 0 12 29 20 25 35 0 18 ] drop let middle_weights
+[ 10 0 0 0 12 10 20 8 20 19 40 12 15 ] drop let ending_weights
+
+func pawn_structure_scores position ptr@Position white bool features ptr@int64 : int64 int64 in
     position 'p' white pieces position 'p' white ! pieces let pawns enemies
     pawns white doubled_pawns let doubled
     pawns enemies white passed_pawns doubled ~ & let passed
+
+    features PHALANX pawns pawns east & count_squares int64$$
+    features BLOCKED_PASSER passed white pawns_forward position occupied_squares & count_squares neg int64$$
 
     passed passed_squares white square_score let bonus
     doubled count_squares let doubled_count
@@ -79,12 +100,23 @@ func king_danger attackers int64 pressure int64 : int64 in
     if danger MAX_DANGER > then MAX_DANGER else danger end
 end
 
+struct Activity in
+    enemy_guards Bitboard
+    minors Bitboard
+    pieces Bitboard
+    enemy_ring Bitboard
+    restricted int64
+end
+
 ; Squares that are taken by the same side or guarded by a pawn do not count as mobility.
-func activity_scores position ptr@Position white bool : int64 int64 int64 in
+func activity_scores position ptr@Position white bool activity ptr@Activity : int64 int64 int64 in
     position occupied_squares let occupied
-    position 'p' white ! pieces white ! pawn_attacks position white colour_board ?? | ~ let free
+    position 'p' white ! pieces white ! pawn_attacks let enemy_guards
+    enemy_guards position white colour_board ?? | ~ let free
     position white ! king_square king_attacks let king_zone
     0 0 0 0 let middle ending attackers pressure
+
+    EMPTY_BOARD EMPTY_BOARD 0 let controlled minors restricted
 
     for "nbrq" 4 kind do
         position kind white pieces let remaining
@@ -92,7 +124,10 @@ func activity_scores position ptr@Position white bool : int64 int64 int64 in
         while remaining any? do
             kind remaining lowest_square occupied piece_attacks let attacks
             kind mobility_value let mg eg usual
-            attacks free & count_squares usual - let extra
+            attacks free & count_squares let moves
+            if moves 2 < then restricted 1 + let restricted end
+            controlled attacks | let controlled
+            moves usual - let extra
             extra mg * middle + let middle
             extra eg * ending + let ending
 
@@ -104,7 +139,14 @@ func activity_scores position ptr@Position white bool : int64 int64 int64 in
 
             remaining without_lowest let remaining
         end
+        if kind 'b' = then controlled let minors end
     end
+
+    activity Activity.enemy_guards enemy_guards !!
+    activity Activity.minors minors !!
+    activity Activity.pieces controlled !!
+    activity Activity.enemy_ring king_zone !!
+    activity Activity.restricted restricted !!
 
     middle ending attackers pressure king_danger
 end
@@ -115,21 +157,71 @@ func exposed_files position ptr@Position white bool : int64 in
     shelter position 'p' white pieces white ! pawn_paths ~ & count_squares
 end
 
-func side_scores position ptr@Position white bool : int64 int64 in
-    position white pawn_structure_scores let pawns end_pawns
-    position white activity_scores let mobility end_mobility danger
+func side_scores position ptr@Position white bool us ptr@Activity features ptr@int64 : int64 int64 in
+    position white features pawn_structure_scores let pawns end_pawns
+    position white us activity_scores let mobility end_mobility danger
 
     pawns mobility + danger + position white exposed_files EXPOSED_PENALTY * -
     end_pawns end_mobility +
 end
 
+func count_features position ptr@Position white bool us ptr@Activity them ptr@Activity features ptr@int64 : in
+    position white colour_board ?? let ours
+    position white ! colour_board ?? let theirs
+    position Position.pawns ?? ours & let pawns
+    position Position.bishops ?? ours & let bishops
+    position Position.knights ?? ours & bishops | let minors
+    position Position.rooks ?? position Position.queens ?? | theirs & let majors
+    theirs position Position.pawns ?? position Position.kings ?? | ~ & let targets
+
+    them Activity.enemy_guards ?? let guards
+    us Activity.pieces ?? guards | let attacks
+    them Activity.pieces ?? us Activity.enemy_guards ?? | let defence
+    us Activity.enemy_ring ?? let ring
+    if white then RANK_5 fill_north else RANK_4 fill_south end let far
+    position 'k' white pieces white pawns_forward let front
+    bishops DARK_SQUARES & any? bishops LIGHT_SQUARES & any? && let pair
+    position Position.pawns ?? fill_north fill_south ~ let open_files
+
+    features RESTRICTED us Activity.restricted ?? neg int64$$
+    features SPACE us Activity.pieces ?? far & ours defence | ~ & count_squares int64$$
+    features WEAK_RING ring attacks & defence ~ & count_squares int64$$
+    features SHIELD front front east | front west | pawns & count_squares int64$$
+    features SUPPORTED guards pawns & count_squares int64$$
+    features PAWN_THREAT guards targets & count_squares int64$$
+    features MINOR_THREAT us Activity.minors ?? majors & count_squares int64$$
+    features HANGING attacks targets & defence ring | ~ & count_squares int64$$
+    features BISHOP_PAIR if pair then 1 else 0 end int64$$
+    features DEFENDED_MINOR guards minors & count_squares int64$$
+    features OPEN_ROOK position 'r' white pieces open_files & count_squares int64$$
+end
+
+func evaluation_scores position ptr@Position differences ptr@int64 : int64 int64 in
+    var us Activity
+    var them Activity
+    declare second int64 FEATURE_COUNT
+    position true us differences side_scores let white end_white
+    position false them second side_scores let black end_black
+
+    position true us them differences count_features
+    position false them us second count_features
+
+    position Position.middlegame ?? white + black - let middle
+    position Position.endgame ?? end_white + end_black - let ending
+
+    for 0 FEATURE_COUNT i do
+        differences i int64?? second i int64?? - let difference
+        differences i difference int64$$
+        middle middle_weights i int64?? difference * + let middle
+        ending ending_weights i int64?? difference * + let ending
+    end
+
+    middle ending
+end
+
 ; Positive when the side to move is better
 func evaluate position ptr@Position : int64 in
-    position true side_scores let white end_white
-    position false side_scores let black end_black
-
-    position Position.middlegame ?? white + black -
-    position Position.endgame ?? end_white + end_black -
-    position game_phase tapered_score
+    declare differences int64 FEATURE_COUNT
+    position differences evaluation_scores position game_phase tapered_score
     if position Position.white_to_move ?? ! then neg end
 end

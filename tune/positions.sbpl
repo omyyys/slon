@@ -1,0 +1,84 @@
+include "../src/search.sbpl"
+include "../src/input.sbpl"
+include "../src/fen.sbpl"
+
+private var game Game
+private var search Search
+
+func field value int64 : in
+    value printi64 ' ' putchar
+end
+
+func emit_pieces position ptr@Position white bool : in
+    for 0 KIND_COUNT i do
+        position PIECE_KINDS i char?? white pieces let board
+
+        while board any? do
+            board lowest_square let square
+            if white then square A8 ^ let square end
+            i BOARD_SIZE * square + 1 +
+            if white ! then neg end field
+            board without_lowest let board
+        end
+    end
+end
+
+func sample index int64 ply int64 features bool : in
+    game Game.position let position
+    if game Game.in_check? game Game.moves Array.len 0 = || then return end
+    if game Game.draw_claimable? position insufficient_material? || then return end
+
+    declare counts int64 FEATURE_COUNT
+    position counts evaluation_scores let middle ending
+    position game_phase let phase
+    middle ending phase tapered_score let score
+
+    if features ! then
+        search Search.nodes 0 !!
+        search Search.stopped false !!
+        if position Position.white_to_move ?? then score else score neg end let relative
+        if search position INFINITE_SCORE neg INFINITE_SCORE Search.settle relative != then return end
+        if search Search.stopped ?? then return end
+    end
+
+    index field ply field position position_key int64 field phase field
+    middle field ending field score field
+
+    if features then
+        for 0 FEATURE_COUNT i do counts i int64?? field end
+    else
+        position true emit_pieces
+        position false emit_pieces
+    end
+    '\n' putchar
+end
+
+var line Buffer
+0 let index
+if argc 2 = then argv 1 + ?? "--fen" streq? else false end let from_fen
+if argc 2 = then argv 1 + ?? "--features" streq? else false end let features
+if from_fen then search Search.limits Limits.nodes 1024 !! end
+FULL_PHASE puti64
+while line read_line do
+    if from_fen features || then
+        if game line Buffer.str Game.load then index 0 features sample end
+        index 1 + let index
+        continue
+    end
+
+    game Game.start
+    line Buffer.str let text
+    0 let ply
+
+    while text ?? do
+        text next_word let word text
+        game Game.moves word find_move let move
+        move NULL != word assert_msg
+        game move Game.play
+        ply 1 + let ply
+
+        if ply 12 >= ply 3 % 0 = && text ?? 0 != && then index ply false sample end
+    end
+
+    index 1 + let index
+end
