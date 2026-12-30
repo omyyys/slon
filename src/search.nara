@@ -226,8 +226,8 @@ private func Search.settle_moves search ptr@Search position ptr@Position alpha i
         moves i Array.& let move
         if position move next try_move ! then continue end
 
-        if check ! position move risky_capture? && then
-            if position move next exchange_value 0 < then
+        if check ! then
+            if position move losing_capture? then
                 if next next Position.white_to_move ?? in_check? ! then continue end
             end
         end

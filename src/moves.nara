@@ -4,20 +4,22 @@ include "position.nara"
 
 ; Attacks are symmetric. A piece attacks the square if the same kind of piece
 ; standing on the square would attack it. Only pawns also need the colour reversed.
-func attacked? position ptr@Position square int64 by_white bool : bool in
-    position occupied_squares let occupied
-    position 'q' by_white pieces let queens
+func attacked_by? position ptr@Position square int64 by_white bool occupied Bitboard attackers Bitboard : bool in
+    square square_board by_white ! pawn_attacks position Position.pawns ?? & let pawns
+    square knight_attacks position Position.knights ?? & let knights
+    square king_attacks position Position.kings ?? & let kings
+    if pawns knights | kings | attackers & any? then true return end
 
-    square square_board by_white ! pawn_attacks position 'p' by_white pieces & let pawns
-    square knight_attacks position 'n' by_white pieces & let knights
-    square king_attacks position 'k' by_white pieces & let kings
-    if pawns knights | kings | any? then true return end
-
-    position 'b' by_white pieces queens | let diagonal_sliders
+    position Position.queens ?? let queens
+    position Position.bishops ?? queens | attackers & let diagonal_sliders
     if square occupied bishop_attacks diagonal_sliders & any? then true return end
 
-    position 'r' by_white pieces queens | let straight_sliders
+    position Position.rooks ?? queens | attackers & let straight_sliders
     square occupied rook_attacks straight_sliders & any?
+end
+
+func attacked? position ptr@Position square int64 by_white bool : bool in
+    position square by_white position occupied_squares position by_white colour_board ?? attacked_by?
 end
 
 func in_check? position ptr@Position white bool : bool in

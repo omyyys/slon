@@ -58,7 +58,6 @@ end
 ; Keep losing captures behind the quiet moves, in their original order.
 func defer_losing_captures position ptr@Position moves ptr@Array@Move : in
     moves Array.items let items count
-    var next Position
     var saved Move
     0 let i
 
@@ -66,16 +65,12 @@ func defer_losing_captures position ptr@Position moves ptr@Array@Move : in
         items i + let move
         if position move forcing_move? ! then break end
 
-        if position move risky_capture? then
-            next position sizeof@Position memcpy
-            next move play_move
-            if position move next exchange_value 0 < then
-                count 1 - let count
-                saved move sizeof@Move memcpy
-                move move 1 + count i - sizeof@Move * memmove
-                items count + saved sizeof@Move memcpy
-                continue
-            end
+        if position move losing_capture? then
+            count 1 - let count
+            saved move sizeof@Move memcpy
+            move move 1 + count i - sizeof@Move * memmove
+            items count + saved sizeof@Move memcpy
+            continue
         end
         i 1 + let i
     end

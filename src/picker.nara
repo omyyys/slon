@@ -111,11 +111,9 @@ func Picker.next picker ptr@Picker position ptr@Position next ptr@Position : ptr
         if position move next try_move ! then continue end
 
         if stage CAPTURES = then
-            if position move risky_capture? then
-                if position move next exchange_value 0 < then
-                    picker Picker.deferred move 1 Array.append
-                    continue
-                end
+            if position move losing_capture? then
+                picker Picker.deferred move 1 Array.append
+                continue
             end
         end
 

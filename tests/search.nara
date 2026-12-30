@@ -1,5 +1,6 @@
 include "support.nara"
 include "../src/search.nara"
+include "exchange.nara"
 
 ; The same searches without pruning
 func full_settle search ptr@Search position ptr@Position : int64 in
@@ -180,6 +181,7 @@ func check_captures position ptr@Position depth int64 : int64 in
 
         if position move forcing_move? then
             captures found Array.& move sizeof@Move memeq? "missing or unexpected capture" assert_msg
+            position move check_see
             found 1 + let found
         end
 
@@ -612,7 +614,7 @@ func check_exchange fen string text string expected int64 : in
     next move play_move
 
     game Game.position move next exchange_value expected = fen assert_msg
-    if expected 0 < then game Game.position move risky_capture? fen assert_msg end
+    game Game.position move check_see
 end
 
 "4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" PAWN_VALUE QUEEN_VALUE - check_exchange
@@ -625,6 +627,10 @@ end
 "1r4k1/P7/8/8/8/8/8/4K3 w - -" "a7b8q" ROOK_VALUE QUEEN_VALUE + PAWN_VALUE - check_exchange
 "1rk5/P7/8/8/8/8/8/4K3 w - -" "a7b8n" ROOK_VALUE PAWN_VALUE - check_exchange
 "4k3/8/8/8/8/8/2pR4/3r2K1 w - -" "d2d1" PAWN_VALUE QUEEN_VALUE - check_exchange
+
+"2k5/2p1p3/3p4/8/8/8/3Q4/2R1K3 w - -" "d2d6" PAWN_VALUE QUEEN_VALUE - check_exchange
+"1r4k1/P7/8/8/8/8/8/4K3 w - -" "a7a8q" PAWN_VALUE neg check_exchange
+"3r2k1/8/8/3p4/8/3R4/8/3RK3 w - -" "d3d4" 0 check_exchange
 
 func settle_nodes fen string : int64 in
     var probe Search

@@ -22,6 +22,8 @@ build/%-test: tests/%.nara tests/support.nara $(wildcard src/*.nara)
 bench: build/slon-uci
 	python3 bench/bench.py $<
 
+build/search-test: tests/exchange.nara
+
 test: test-rules test-search test-uci test-bench
 
 test-rules test-search: test-%: build/%-test
