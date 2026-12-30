@@ -1,4 +1,4 @@
-include "board.sbpl"
+include "board.nara"
 
 ; Zobrist hashing. Every fact about a position has a random key, and the key of the position combines them with ^
 private declare piece_keys uint64 KIND_COUNT 2 * BOARD_SIZE *

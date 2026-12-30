@@ -1,4 +1,4 @@
-include "prelude.sbpl"
+include "prelude.nara"
 
 private const MONOTONIC_CLOCK 1
 private const NANOSECONDS_PER_MILLISECOND 1000000

@@ -1,6 +1,6 @@
-include "../src/search.sbpl"
-include "../src/input.sbpl"
-include "../src/fen.sbpl"
+include "../src/search.nara"
+include "../src/input.nara"
+include "../src/fen.nara"
 
 private var game Game
 private var search Search

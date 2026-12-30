@@ -1,6 +1,6 @@
-include "exchange.sbpl"
-include "table.sbpl"
-include "history.sbpl"
+include "exchange.nara"
+include "table.nara"
+include "history.nara"
 
 ; No position has more than 218 legal moves
 const MAX_MOVES 218

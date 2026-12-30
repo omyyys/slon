@@ -1,6 +1,6 @@
 # slon
-Chess engine in [SBPL](https://github.com/omyyys/sbplsbpl)
+Chess engine in [Nara](https://github.com/omyyys/nara)
 
 ## Lichess
 
-Playing on Lichess, at https://lichess.org/@/slon-sbpl
+Playing on Lichess, at https://lichess.org/@/slon-nara

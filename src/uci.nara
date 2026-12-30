@@ -1,7 +1,7 @@
-include "search.sbpl"
-include "notation.sbpl"
-include "fen.sbpl"
-include "input.sbpl"
+include "search.nara"
+include "notation.nara"
+include "fen.nara"
+include "input.nara"
 
 private var game Game
 private var search Search

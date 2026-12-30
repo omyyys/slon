@@ -1,23 +1,23 @@
-SBPL ?= ../sbplsbpl/sbpl
+NARA ?= ../nara/nara
 
 .PHONY: all run test test-rules test-search test-uci
 
 all: build/slon build/slon-uci
 
-build/slon: $(wildcard src/*.sbpl)
+build/slon: $(wildcard src/*.nara)
 	mkdir -p build
-	$(SBPL) -o $@ src/slon.sbpl
+	$(NARA) -o $@ src/slon.nara
 
-build/slon-uci: $(wildcard src/*.sbpl)
+build/slon-uci: $(wildcard src/*.nara)
 	mkdir -p build
-	$(SBPL) -o $@ src/uci.sbpl
+	$(NARA) -o $@ src/uci.nara
 
 run: build/slon
 	./build/slon
 
-build/%-test: tests/%.sbpl tests/support.sbpl $(wildcard src/*.sbpl)
+build/%-test: tests/%.nara tests/support.nara $(wildcard src/*.nara)
 	mkdir -p build
-	$(SBPL) -o $@ $<
+	$(NARA) -o $@ $<
 
 test: test-rules test-search test-uci
 

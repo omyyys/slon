@@ -1,6 +1,6 @@
-include "array.sbpl"
-include "attacks.sbpl"
-include "position.sbpl"
+include "array.nara"
+include "attacks.nara"
+include "position.nara"
 
 ; Attacks are symmetric. A piece attacks the square if the same kind of piece
 ; standing on the square would attack it. Only pawns also need the colour reversed.

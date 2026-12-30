@@ -1,4 +1,4 @@
-include "board.sbpl"
+include "board.nara"
 
 ; Scores are in hundredths of a pawn
 const PAWN_VALUE 100

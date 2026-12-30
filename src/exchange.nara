@@ -1,5 +1,5 @@
-include "moves.sbpl"
-include "evaluate.sbpl"
+include "moves.nara"
+include "evaluate.nara"
 
 ; After each capture the least valuable legal attacker may recapture or stop.
 private func recapture_value position ptr@Position target int64 victim char : int64 in

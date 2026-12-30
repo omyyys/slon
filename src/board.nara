@@ -1,5 +1,5 @@
-include "stdio.sbpl"
-include "bitboard.sbpl"
+include "stdio.nara"
+include "bitboard.nara"
 
 ; Uppercase pieces are white, lowercase pieces are black
 const EMPTY '.'

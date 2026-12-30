@@ -1,4 +1,4 @@
-include "bitboard.sbpl"
+include "bitboard.nara"
 
 ; Directions up to NORTH_WEST lead to higher squares, the rest to lower ones
 const NORTH 0

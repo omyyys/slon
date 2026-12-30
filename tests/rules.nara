@@ -1,4 +1,4 @@
-include "support.sbpl"
+include "support.nara"
 
 func perft position ptr@Position depth int64 : int64 in
     if depth 0 = then 1 return end

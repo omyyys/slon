@@ -1,4 +1,4 @@
-include "ordering.sbpl"
+include "ordering.nara"
 
 private const TABLE_MOVE 0
 private const CAPTURES 1

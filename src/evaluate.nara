@@ -1,5 +1,5 @@
-include "attacks.sbpl"
-include "position.sbpl"
+include "attacks.nara"
+include "position.nara"
 
 const DOUBLED_PENALTY 5
 const ISOLATED_PENALTY 8

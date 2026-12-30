@@ -1,5 +1,5 @@
-include "position.sbpl"
-include "limits.sbpl"
+include "position.nara"
+include "limits.nara"
 
 ; History scores stay between minus this and this
 const HISTORY_LIMIT 16384

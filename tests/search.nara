@@ -1,5 +1,5 @@
-include "support.sbpl"
-include "../src/search.sbpl"
+include "support.nara"
+include "../src/search.nara"
 
 ; The same searches without pruning
 func full_settle search ptr@Search position ptr@Position : int64 in
