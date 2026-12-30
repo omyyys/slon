@@ -249,13 +249,13 @@ func has_pieces? position ptr@Position white bool : bool in
     position Position.pawns ?? position Position.kings ?? | ~ position white colour_board ?? & any?
 end
 
-func Search.early_cutoff? search ptr@Search position ptr@Position depth int64 beta int64 pv bool : bool in
+func Search.early_cutoff? search ptr@Search position ptr@Position depth int64 beta int64 pv bool check bool : bool in
+    if check then false return end
     if beta abs MATE_SCORE LONGEST_MATE - >= then false return end
     if pv depth PASS_MIN_DEPTH < && then false return end
 
     position Position.white_to_move ?? let white
     if position white has_pieces? ! then false return end
-    if position white in_check? then false return end
 
     position evaluate let score
     if score beta < then false return end
@@ -280,13 +280,12 @@ func Search.early_cutoff? search ptr@Search position ptr@Position depth int64 be
     score beta >=
 end
 
-func quiet_limit position ptr@Position depth int64 beta int64 pv bool : int64 in
-    if pv depth LATE_PRUNE_DEPTH > || then MAX_MOVES return end
+func quiet_limit position ptr@Position depth int64 beta int64 pv bool check bool : int64 in
+    if check pv || depth LATE_PRUNE_DEPTH > || then MAX_MOVES return end
     if beta abs MATE_SCORE LONGEST_MATE - >= then MAX_MOVES return end
 
     position Position.white_to_move ?? let white
     if position white has_pieces? ! then MAX_MOVES return end
-    if position white in_check? then MAX_MOVES return end
 
     3 depth depth * +
 end
@@ -303,9 +302,8 @@ func late_reduction depth int64 index int64 pv bool priority int64 : int64 in
     else reduction end
 end
 
-func reducible? position ptr@Position next ptr@Position depth int64 index int64 : bool in
-    if depth LATE_MIN_DEPTH < index LATE_FIRST_MOVE < || then false return end
-    if position position Position.white_to_move ?? in_check? then false return end
+func reducible? check bool next ptr@Position depth int64 index int64 : bool in
+    if check depth LATE_MIN_DEPTH < || index LATE_FIRST_MOVE < || then false return end
     next next Position.white_to_move ?? in_check? !
 end
 
@@ -327,15 +325,17 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
 
     search Search.ply let ply
     ply picker_at let picker
+    position Position.white_to_move ?? let white
+    position white in_check? let check
     if drawn then
-        if position position Position.white_to_move ?? in_check? then
+        if check then
             if position picker Picker.moves has_legal_move? ! then search Search.mated_score return end
         end
         DRAW_SCORE return
     end
 
     beta alpha - 1 > let pv
-    if search position depth beta pv Search.early_cutoff? then
+    if search position depth beta pv check Search.early_cutoff? then
         if position picker Picker.moves stalemate? then DRAW_SCORE else beta end return
     end
 
@@ -346,7 +346,7 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     var best_move Move
     INFINITE_SCORE neg let best
     alpha let original_alpha
-    position depth beta pv quiet_limit let limit
+    position depth beta pv check quiet_limit let limit
     picker Picker.tried let tried
     0 let count
 
@@ -360,13 +360,13 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
         position move forcing_move? ! let quiet
         if quiet then
             if tried Array.len limit >= best LONGEST_MATE MATE_SCORE - > && then
-                if move position Position.white_to_move ?? ply quiet_priority 0 <= then
+                if move white ply quiet_priority 0 <= then
                     if next next Position.white_to_move ?? in_check? ! then continue end
                 end
             end
 
-            if position next depth i reducible? then
-                move position Position.white_to_move ?? ply quiet_priority let priority
+            if check next depth i reducible? then
+                move white ply quiet_priority let priority
                 depth i pv priority late_reduction let reduction
             end
         end
@@ -405,7 +405,7 @@ func Search.visit search ptr@Search position ptr@Position depth int64 alpha int6
     search Search.line last Array.pop drop
 
     if count 0 = then
-        if position position Position.white_to_move ?? in_check? then search Search.mated_score else DRAW_SCORE end return
+        if check then search Search.mated_score else DRAW_SCORE end return
     end
 
     if search Search.stopped ?? ! then

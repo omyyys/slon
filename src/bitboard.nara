@@ -70,38 +70,10 @@ end
 
 func more_than_one? Bitboard : bool in without_lowest any? end
 
-; Adds up the bits in groups of two, four and eight, and then all of the groups at once
-func count_squares board Bitboard : int64 in
-    board board 1 >> 0x5555555555555555 Bitboard & - let board
-    board 0x3333333333333333 Bitboard & board 2 >> 0x3333333333333333 Bitboard & + let board
-    board board 4 >> + 0x0f0f0f0f0f0f0f0f Bitboard & let board
-    board 0x0101010101010101 Bitboard * 56 >> int64
-end
+func count_squares board Bitboard : int64 in board __builtin_popcount__ end
 
-; The top six bits of DE_BRUIJN << n differ for every n, so they identify a lone bit n
-private const DE_BRUIJN 0x03f79d71b4cb0a89 Bitboard
-private declare lone_bit_squares int64 BOARD_SIZE
-
-private func lone_bit_index Bitboard : int64 in
-    DE_BRUIJN * 58 >> int64
-end
-
-for 0 BOARD_SIZE square do
-    lone_bit_squares square square_board lone_bit_index square int64$$
-end
-
-func lowest_square board Bitboard : int64 in
-    lone_bit_squares board board neg & lone_bit_index int64??
-end
+func lowest_square board Bitboard : int64 in board __builtin_ctz__ end
 
 func highest_square board Bitboard : int64 in
-    ; Fill every bit below the highest one
-    board board 1 >> | let board
-    board board 2 >> | let board
-    board board 4 >> | let board
-    board board 8 >> | let board
-    board board 16 >> | let board
-    board board 32 >> | let board
-
-    lone_bit_squares board board 1 >> ^ lone_bit_index int64??
+    BOARD_SIZE 1 - board __builtin_clz__ -
 end

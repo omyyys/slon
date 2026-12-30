@@ -419,9 +419,15 @@ end
 "4k3/8/8/8/8/8/5PP1/7K w - -" 1 check_exposed
 "4k3/8/8/8/6K1/8/5PPP/8 w - -" 3 check_exposed
 
+for 0 BOARD_SIZE square do
+    square square_board let bit
+    bit count_squares 1 = assert
+    bit H8 square_board | lowest_square square = assert
+    bit LOWEST_BIT | highest_square square = assert
+end
+
 for 1 BOARD_SIZE square do
     LOWEST_BIT square square_board | count_squares 2 = assert
-    LOWEST_BIT square square_board | highest_square square = assert
 end
 
 EMPTY_BOARD count_squares 0 = assert
@@ -700,7 +706,7 @@ func pass_holds? fen string depth int64 beta int64 : bool in
     search Search.root_length 1 !!
     search Search.nodes 0 !!
 
-    search game Game.position depth beta true Search.early_cutoff?
+    search game Game.position depth beta true game Game.in_check? Search.early_cutoff?
     search Search.line Array.len 0 = "passing changed the search line" assert_msg
 end
 
@@ -774,12 +780,12 @@ opening 1 998 1000 visit_nodes 21 = assert
 opening 1 MATE_SCORE 2 - MATE_SCORE 1 - visit_nodes 21 = assert
 
 game Game.start
-game Game.position 2 1000 false quiet_limit 7 = assert
-game Game.position LATE_PRUNE_DEPTH 1 + 1000 false quiet_limit MAX_MOVES = assert
+game Game.position 2 1000 false game Game.in_check? quiet_limit 7 = assert
+game Game.position LATE_PRUNE_DEPTH 1 + 1000 false game Game.in_check? quiet_limit MAX_MOVES = assert
 game "4k3/8/8/8/8/8/4r3/Q3K3 w - -" Game.load assert
-game Game.position 1 1000 false quiet_limit MAX_MOVES = assert
+game Game.position 1 1000 false game Game.in_check? quiet_limit MAX_MOVES = assert
 game "4k3/8/8/8/8/8/PPP5/4K3 w - -" Game.load assert
-game Game.position 1 1000 false quiet_limit MAX_MOVES = assert
+game Game.position 1 1000 false game Game.in_check? quiet_limit MAX_MOVES = assert
 
 ; Even the last quiet move must be searched if it gives check.
 "6k1/5ppp/8/8/8/8/8/R3K3 w - -" let back_rank
@@ -805,7 +811,7 @@ func reduced? fen string text string depth int64 index int64 : bool in
     var next Position
     next game Game.position sizeof@Position memcpy
     next move play_move
-    game Game.position next depth index reducible?
+    game Game.in_check? next depth index reducible?
 end
 
 "4k3/8/8/8/8/8/8/R3K3 w - -" "a1a2" LATE_MIN_DEPTH LATE_FIRST_MOVE reduced? assert
