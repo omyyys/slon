@@ -462,8 +462,8 @@ for [
 end
 
 ; Taking a protected pawn or rook with the queen loses her
-"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" 700 check_material
-"4k3/2p5/3r4/8/8/8/3Q4/4K3 w - -" 300 check_material
+"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" 950 check_material
+"4k3/2p5/3r4/8/8/8/3Q4/4K3 w - -" 550 check_material
 
 ; The last move is searched far enough to see that it mates
 "6k1/5ppp/8/8/8/8/8/R3K3 w - -" MATE_SCORE 1 - check_score
@@ -585,16 +585,16 @@ func check_exchange fen string text string expected int64 : in
     if expected 0 < then game Game.position move risky_capture? fen assert_msg end
 end
 
-"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" -800 check_exchange
+"4k3/2p5/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" PAWN_VALUE QUEEN_VALUE - check_exchange
 "2k5/2p5/3p4/8/8/8/3Q4/2R1K3 w - -" "d2d6" 100 check_exchange
 "8/4k3/3p4/4P3/8/8/3Q4/4K3 w - -" "d2d6" 100 check_exchange
-"8/4k3/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" -800 check_exchange
+"8/4k3/3p4/8/8/8/3Q4/4K3 w - -" "d2d6" PAWN_VALUE QUEEN_VALUE - check_exchange
 "3r2k1/8/8/3p4/8/3R4/8/4K3 w - -" "d3d5" -400 check_exchange
 "3r2k1/8/8/3p4/8/3R4/8/3RK3 w - -" "d3d5" 100 check_exchange
 "4r1k1/8/8/3Pp3/8/8/8/4K3 w - e6" "d5e6" 0 check_exchange
-"1r4k1/P7/8/8/8/8/8/4K3 w - -" "a7b8q" 1300 check_exchange
+"1r4k1/P7/8/8/8/8/8/4K3 w - -" "a7b8q" ROOK_VALUE QUEEN_VALUE + PAWN_VALUE - check_exchange
 "1rk5/P7/8/8/8/8/8/4K3 w - -" "a7b8n" 400 check_exchange
-"4k3/8/8/8/8/8/2pR4/3r2K1 w - -" "d2d1" -800 check_exchange
+"4k3/8/8/8/8/8/2pR4/3r2K1 w - -" "d2d1" PAWN_VALUE QUEEN_VALUE - check_exchange
 
 func settle_nodes fen string : int64 in
     var probe Search
