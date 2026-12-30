@@ -1,6 +1,6 @@
 NARA ?= ../nara/nara
 
-.PHONY: all run test test-rules test-search test-uci
+.PHONY: all run bench test test-rules test-search test-uci test-bench
 
 all: build/slon build/slon-uci
 
@@ -19,10 +19,16 @@ build/%-test: tests/%.nara tests/support.nara $(wildcard src/*.nara)
 	mkdir -p build
 	$(NARA) -o $@ $<
 
-test: test-rules test-search test-uci
+bench: build/slon-uci
+	python3 bench/bench.py $<
+
+test: test-rules test-search test-uci test-bench
 
 test-rules test-search: test-%: build/%-test
 	./$<
 
 test-uci: build/slon-uci
 	python3 tests/uci.py
+
+test-bench: build/slon-uci
+	python3 bench/test_bench.py

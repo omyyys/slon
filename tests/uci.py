@@ -10,8 +10,8 @@ QUIET = "6k1/5ppp/8/8/8/8/5PPP/6K1"
 
 
 class Engine:
-    def __init__(self):
-        self.process = subprocess.Popen([BINARY], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+    def __init__(self, binary=BINARY):
+        self.process = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
         self.buffer = b""
 
     def __enter__(self):
@@ -20,6 +20,8 @@ class Engine:
     def __exit__(self, *_):
         self.process.kill()
         self.process.wait()
+        self.process.stdin.close()
+        self.process.stdout.close()
 
     def send(self, *commands):
         self.process.stdin.write("".join(f"{command}\n" for command in commands).encode())

@@ -1,0 +1,36 @@
+opening startpos
+opening startpos moves e2e4 e7e5 g1f3 b8c6 f1c4 f8c5
+opening startpos moves d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6
+opening startpos moves e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3
+
+closed fen 2r2rk1/pp1b2pp/2nqpn2/3pNp1Q/3P1PP1/2NBP3/PP5P/R4RK1 w - - 0 1
+closed fen 5r2/2k3q1/1p1r1pPp/p1p1p2P/P2pP1QB/1P1P4/2P1K3/5R2 b - - 0 1
+closed fen r1bq1rk1/ppp3bp/3p1nn1/2PPp1p1/4Pp2/2NN1P2/PP2BBPP/R2Q1RK1 w - - 0 1
+closed fen r4rk1/ppq1bpp1/2pp1nnp/3Pp3/P1P1P1b1/2N1BN2/1PQ1BPPP/R4RK1 b - - 0 1
+closed fen r1bq1rk1/pp3ppp/2nb1n2/2p1p3/3pP3/3P2PP/PPPN1PBN/R1BQ1RK1 w - - 0 1
+
+open fen r4rk1/1b4pp/2pR4/1p2q3/nP2P3/6P1/1N2Q1BP/3R2K1 w - - 0 1
+open fen 1k4r1/1bp5/p2p2pp/Nq2r3/1P5P/2Q5/5PP1/3R1RK1 b - - 0 1
+open fen rn3r2/p4kp1/1p1b3p/q2p4/8/1R5B/P4PPP/3Q1RK1 w - - 0 1
+open fen r4rk1/ppn3bp/3p1q2/3P1b2/1P6/PQN1B2P/3KBP2/6RR b - - 0 1
+open startpos moves e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6 b1c3 f8b4 d4c6 b7c6 f1d3 d7d5 e4d5 c6d5
+
+tactical fen r2qk2r/3n2p1/1pp1p3/3pPpb1/P2P1nBp/1NB4P/1PP2P2/R3QR1K w kq f6 0 1
+tactical fen r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1
+tactical fen r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1
+tactical fen rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 0 1
+tactical fen 2kr3r/p3qp2/1pb1p3/n2pP1pp/PRpP4/2P1Q3/2PNBPPP/R5K1 b - - 0 1
+
+major fen 8/4r3/2R2pk1/6pp/3P4/6P1/5K1P/8 b - - 0 1
+major fen 8/6k1/6qp/8/1Q5P/p1p3P1/5P1K/8 b - - 0 1
+major fen 6k1/4q1p1/4p3/2p1P2Q/p1P5/8/PP4PP/6K1 w - - 0 1
+major fen 8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1
+
+minor fen 8/p5p1/3kp1p1/PPp1np2/2P1p3/4P2P/3KBPP1/8 w - - 0 1
+minor fen 8/8/3k4/1p2n3/p2KP2p/P6N/1P6/8 b - - 0 1
+minor fen 8/7p/2B3p1/p3p3/1p2K2P/1Pk3P1/P4P2/2b5 b - - 0 1
+minor fen 8/2nk1ppp/p1p1pn2/PpB5/1P2P3/2P2P2/4N1PP/3K4 w - - 0 1
+
+pawn fen 8/p6p/4k1p1/5p2/8/1PP2KP1/7P/8 w - - 0 1
+pawn fen 8/1p6/4kp2/p3p1p1/P3P3/4K2P/6P1/8 b - - 0 1
+pawn fen 8/6p1/7p/1k1Pp1pP/4P3/5K2/8/8 w - - 0 1

@@ -4,7 +4,7 @@ include "board.nara"
 const PAWN_VALUE 100
 const KNIGHT_VALUE 320
 const BISHOP_VALUE 330
-const ROOK_VALUE 500
+const ROOK_VALUE 400
 const QUEEN_VALUE 1100
 
 ; What a white piece gains by standing on each square. The first row is the eighth rank.
@@ -154,7 +154,7 @@ func endgame_value kind char : int64 in
     if kind 'p' = then 115
     elif kind 'n' = then 305
     elif kind 'b' = then 335
-    elif kind 'r' = then 525
+    elif kind 'r' = then 575
     elif kind 'q' = then 1200
     else 0 end
 end
