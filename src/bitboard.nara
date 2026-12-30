@@ -1,4 +1,4 @@
-include "prelude.sbpl"
+include "prelude.nara"
 
 ; A set of squares, where bit 0 is a1, bit 7 is h1 and bit 63 is h8
 typealias Bitboard uint64

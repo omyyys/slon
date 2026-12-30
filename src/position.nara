@@ -1,5 +1,5 @@
-include "hash.sbpl"
-include "scores.sbpl"
+include "hash.nara"
+include "scores.nara"
 
 func add_square board ptr@Bitboard square int64 : in
     board board ?? square square_board | !!

@@ -83,11 +83,11 @@ class TuningTests(unittest.TestCase):
             root = Path(folder)
             shutil.copytree(tune.ROOT / "src", root / "src")
             (root / "tune").mkdir()
-            shutil.copy(tune.ROOT / "tune/positions.sbpl", root / "tune")
+            shutil.copy(tune.ROOT / "tune/positions.nara", root / "tune")
             full, rows = tune.extract(games, root, root / "initial")
             matrix, base, _, _ = tune.features(games, [0, 1, -1], full, rows)
             delta = np.arange(2 * tune.SIZE) % 9 - 4
-            scores = root / "src/scores.sbpl"
+            scores = root / "src/scores.nara"
             scores.write_text(tune.render(scores.read_text(), delta))
             _, updated = tune.extract(games, root, root / "candidate")
             actual = {r.split()[2]: int(r.split()[6]) for r in updated}
@@ -105,14 +105,14 @@ class TuningTests(unittest.TestCase):
             root = Path(folder)
             shutil.copytree(tune.ROOT / "src", root / "src")
             (root / "tune").mkdir()
-            shutil.copy(tune.ROOT / "tune/positions.sbpl", root / "tune")
+            shutil.copy(tune.ROOT / "tune/positions.nara", root / "tune")
             binary = root / "positions"
             tune.compile_extractor(root, binary)
             full, rows = lichess.evaluate(binary, batch, "--features")
             self.assertEqual(len(rows), len(batch))
             matrix, base, labels, _ = stockfish.activity_batch([1, 2, 3], [0, 1, 2], full, rows + rows, set())
             np.testing.assert_array_equal(labels, [1, 2, 3])
-            path = root / "src/evaluate.sbpl"
+            path = root / "src/evaluate.nara"
             delta = np.arange(matrix.shape[1]) + 1
             path.write_text(stockfish.render(path.read_text(), delta))
             tune.compile_extractor(root, binary)

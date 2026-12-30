@@ -1,5 +1,5 @@
-include "game.sbpl"
-include "notation.sbpl"
+include "game.nara"
+include "notation.nara"
 
 private func skip_spaces fen string : string in
     while fen ?? ' ' = do fen 1 + let fen end

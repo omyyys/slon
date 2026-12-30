@@ -1,4 +1,4 @@
-include "moves.sbpl"
+include "moves.nara"
 
 const MOVE_TEXT_SIZE 6
 const SAN_TEXT_SIZE 16

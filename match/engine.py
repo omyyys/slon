@@ -6,7 +6,7 @@ import tarfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPILER = Path(os.environ.get("SBPL", ROOT.parent / "sbplsbpl" / "sbpl"))
+COMPILER = Path(os.environ.get("NARA", ROOT.parent / "nara" / "nara"))
 PROMPTS = b"white> ", b"black> "
 
 
@@ -27,9 +27,9 @@ def git(*args):
 
 
 def compile_engine(source, output, clock):
-    programs = [("slon.sbpl", output)]
+    programs = [("slon.nara", output)]
     if clock:
-        programs.append(("uci.sbpl", uci_binary(output)))
+        programs.append(("uci.nara", uci_binary(output)))
 
     for program, binary in programs:
         if not (source / "src" / program).is_file():

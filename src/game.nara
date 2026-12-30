@@ -1,4 +1,4 @@
-include "moves.sbpl"
+include "moves.nara"
 
 const CLAIMABLE_QUIET_PLIES 100
 const FORCED_QUIET_PLIES 150

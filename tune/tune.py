@@ -3,7 +3,7 @@
 Use game logs from match/match.py --save with at least three opening families.
 Install numpy and scipy, run python3 tune/tune.py build/*/games.txt
 then python3 match/match.py . build/tuned --time 30 -n 200.
-The candidate is a separate source tree. Only scores.sbpl changes.
+The candidate is a separate source tree. Only scores.nara changes.
 The loss is mean squared error between expected White points and the result.
 Files are mirrored to share data. Capture ordering keeps its original values.
 """
@@ -53,8 +53,8 @@ def split_games(games, seed):
 
 
 def compile_extractor(root, binary):
-    compiler = os.environ.get("SBPL", ROOT.parent / "sbplsbpl" / "sbpl")
-    subprocess.run([compiler, "-s", "-o", binary, root / "tune/positions.sbpl"], check=True)
+    compiler = os.environ.get("NARA", ROOT.parent / "nara" / "nara")
+    subprocess.run([compiler, "-s", "-o", binary, root / "tune/positions.nara"], check=True)
 
 
 def extract(games, root, binary):
@@ -115,7 +115,7 @@ def feature_batch(results, folds, full, records, seen):
 
 
 def loss(scores, targets, scale):
-    # Preserve SBPL integer division at exact centipawn boundaries.
+    # Preserve Nara integer division at exact centipawn boundaries.
     points = expit(np.trunc(np.round(scores, 8)) / scale)
     return np.mean((points - targets) ** 2)
 
@@ -207,7 +207,7 @@ def main():
 def save_candidate(folder, delta):
     output = folder / "src"
     shutil.copytree(ROOT / "src", output, dirs_exist_ok=True)
-    scores = output / "scores.sbpl"
+    scores = output / "scores.nara"
     scores.write_text(render(scores.read_text(), delta))
     print(f"Candidate saved in {folder}")
 

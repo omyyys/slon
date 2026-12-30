@@ -1,4 +1,4 @@
-include "hash.sbpl"
+include "hash.nara"
 
 ; A power of two, so that the low bits of a key select an entry
 const TABLE_SIZE 1 20 <<

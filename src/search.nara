@@ -1,9 +1,9 @@
-include "math.sbpl"
-include "game.sbpl"
-include "evaluate.sbpl"
-include "picker.sbpl"
-include "limits.sbpl"
-include "table.sbpl"
+include "math.nara"
+include "game.nara"
+include "evaluate.nara"
+include "picker.nara"
+include "limits.nara"
+include "table.nara"
 
 const DRAW_SCORE 0
 

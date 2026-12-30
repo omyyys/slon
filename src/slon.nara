@@ -1,7 +1,7 @@
-include "game.sbpl"
-include "notation.sbpl"
-include "search.sbpl"
-include "input.sbpl"
+include "game.nara"
+include "notation.nara"
+include "search.nara"
+include "input.nara"
 
 const DEFAULT_MILLISECONDS 1000
 

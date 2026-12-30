@@ -152,7 +152,7 @@ def main():
         data = dataset(lines, binary, args.features)
     folder = build / "candidate"
     if args.features:
-        source = (tune.ROOT / "src/evaluate.sbpl").read_text()
+        source = (tune.ROOT / "src/evaluate.nara").read_text()
         initial = weights(source)
         matrix, base, labels, folds = data
         # Remove the current bonus so training is reproducible after adopting a fit.
@@ -160,7 +160,7 @@ def main():
         fitted = train(matrix, baseline, labels, folds, args.target_scale, feature_bounds(source))
         print("Weights", fitted)
         shutil.copytree(tune.ROOT / "src", folder / "src", dirs_exist_ok=True)
-        (folder / "src/evaluate.sbpl").write_text(render(source, fitted - initial))
+        (folder / "src/evaluate.nara").write_text(render(source, fitted - initial))
         print(f"Candidate saved in {folder}")
     else:
         delta = train(*data, args.target_scale)

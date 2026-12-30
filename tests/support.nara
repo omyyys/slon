@@ -1,6 +1,6 @@
-include "../src/game.sbpl"
-include "../src/notation.sbpl"
-include "../src/fen.sbpl"
+include "../src/game.nara"
+include "../src/notation.nara"
+include "../src/fen.nara"
 
 ; Plays moves separated by single spaces, in standard or coordinate notation
 func Game.play_line game ptr@Game line string : in
