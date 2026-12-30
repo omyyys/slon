@@ -1,8 +1,4 @@
-include "attacks.nara"
-include "position.nara"
-
-const DOUBLED_PENALTY 5
-const ISOLATED_PENALTY 8
+include "pawntable.nara"
 
 const EXPOSED_PENALTY 8
 
@@ -11,30 +7,6 @@ const MAX_DANGER 300
 
 ; Every minor piece on the board counts one, a rook two and a queen four
 const FULL_PHASE 24
-
-; A passed pawn gains this as well
-[
-      0   0   0   0   0   0   0   0
-    100 100 100 100 100 100 100 100
-     60  60  60  60  60  60  60  60
-     35  35  35  35  35  35  35  35
-     20  20  20  20  20  20  20  20
-     10  10  10  10  10  10  10  10
-      5   5   5   5   5   5   5   5
-      0   0   0   0   0   0   0   0
-] drop let passed_squares
-
-func square_score board Bitboard squares ptr@int64 white bool : int64 in
-    if white then A8 else A1 end let flip
-    0 let score
-
-    while board any? do
-        squares board lowest_square flip ^ + ?? score + let score
-        board without_lowest let board
-    end
-
-    score
-end
 
 const RESTRICTED 0
 const SPACE 1
@@ -53,22 +25,6 @@ const FEATURE_COUNT 13
 
 [ 10 3 14 10 4 0 12 29 20 25 35 0 18 ] drop let middle_weights
 [ 10 0 0 0 12 10 20 8 20 19 40 12 15 ] drop let ending_weights
-
-func pawn_structure_scores position ptr@Position white bool features ptr@int64 : int64 int64 in
-    position 'p' white pieces position 'p' white ! pieces let pawns enemies
-    pawns white doubled_pawns let doubled
-    pawns enemies white passed_pawns doubled ~ & let passed
-
-    features PHALANX pawns pawns east & count_squares int64$$
-    features BLOCKED_PASSER passed white pawns_forward position occupied_squares & count_squares neg int64$$
-
-    passed passed_squares white square_score let bonus
-    doubled count_squares let doubled_count
-    pawns isolated_pawns count_squares let isolated
-
-    bonus doubled_count DOUBLED_PENALTY * - isolated ISOLATED_PENALTY * -
-    bonus 5 * 4 / doubled_count 12 * - isolated 10 * -
-end
 
 ; Falls from FULL_PHASE to zero as the pieces are exchanged
 func game_phase position ptr@Position : int64 in
@@ -109,9 +65,8 @@ struct Activity in
 end
 
 ; Squares that are taken by the same side or guarded by a pawn do not count as mobility.
-func activity_scores position ptr@Position white bool activity ptr@Activity : int64 int64 int64 in
+func activity_scores position ptr@Position white bool enemy_guards Bitboard activity ptr@Activity : int64 int64 int64 in
     position occupied_squares let occupied
-    position 'p' white ! pieces white ! pawn_attacks let enemy_guards
     enemy_guards position white colour_board ?? | ~ let free
     position white ! king_square king_attacks let king_zone
     0 0 0 0 let middle ending attackers pressure
@@ -151,18 +106,22 @@ func activity_scores position ptr@Position white bool activity ptr@Activity : in
     middle ending attackers pressure king_danger
 end
 
-func exposed_files position ptr@Position white bool : int64 in
+func exposed_files position ptr@Position white bool behind Bitboard : int64 in
     position 'k' white pieces let king
     king king east | king west | let shelter
-    shelter position 'p' white pieces white ! pawn_paths ~ & count_squares
+    shelter behind ~ & count_squares
 end
 
-func side_scores position ptr@Position white bool us ptr@Activity features ptr@int64 : int64 int64 in
-    position white features pawn_structure_scores let pawns end_pawns
-    position white us activity_scores let mobility end_mobility danger
+func side_scores position ptr@Position white bool pawns ptr@PawnSide enemy ptr@PawnSide us ptr@Activity features ptr@int64 : int64 int64 in
+    features PHALANX pawns PawnSide.phalanx ?? int64$$
+    features SUPPORTED pawns PawnSide.supported ?? int64$$
+    features BLOCKED_PASSER pawns PawnSide.passer_fronts ?? position occupied_squares & count_squares neg int64$$
 
-    pawns mobility + danger + position white exposed_files EXPOSED_PENALTY * -
-    end_pawns end_mobility +
+    position white enemy PawnSide.guards ?? us activity_scores let mobility end_mobility danger
+    position white pawns PawnSide.behind ?? exposed_files let exposed
+
+    pawns PawnSide.middle ?? mobility + danger + exposed EXPOSED_PENALTY * -
+    pawns PawnSide.ending ?? end_mobility +
 end
 
 func count_features position ptr@Position white bool us ptr@Activity them ptr@Activity features ptr@int64 : in
@@ -187,7 +146,6 @@ func count_features position ptr@Position white bool us ptr@Activity them ptr@Ac
     features SPACE us Activity.pieces ?? far & ours defence | ~ & count_squares int64$$
     features WEAK_RING ring attacks & defence ~ & count_squares int64$$
     features SHIELD front front east | front west | pawns & count_squares int64$$
-    features SUPPORTED guards pawns & count_squares int64$$
     features PAWN_THREAT guards targets & count_squares int64$$
     features MINOR_THREAT us Activity.minors ?? majors & count_squares int64$$
     features HANGING attacks targets & defence ring | ~ & count_squares int64$$
@@ -200,8 +158,10 @@ func evaluation_scores position ptr@Position differences ptr@int64 : int64 int64
     var us Activity
     var them Activity
     declare second int64 FEATURE_COUNT
-    position true us differences side_scores let white end_white
-    position false them second side_scores let black end_black
+    position pawn_entry let entry
+    entry PawnEntry.white entry PawnEntry.black let wp bp
+    position true wp bp us differences side_scores let white end_white
+    position false bp wp them second side_scores let black end_black
 
     position true us them differences count_features
     position false them us second count_features

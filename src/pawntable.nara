@@ -1,0 +1,83 @@
+include "attacks.nara"
+include "position.nara"
+
+const DOUBLED_PENALTY 5
+const ISOLATED_PENALTY 8
+
+; A passed pawn gains this as well
+[
+      0   0   0   0   0   0   0   0
+    100 100 100 100 100 100 100 100
+     60  60  60  60  60  60  60  60
+     35  35  35  35  35  35  35  35
+     20  20  20  20  20  20  20  20
+     10  10  10  10  10  10  10  10
+      5   5   5   5   5   5   5   5
+      0   0   0   0   0   0   0   0
+] drop let passed_squares
+
+func square_score board Bitboard squares ptr@int64 white bool : int64 in
+    if white then A8 else A1 end let flip
+    0 let score
+
+    while board any? do
+        squares board lowest_square flip ^ + ?? score + let score
+        board without_lowest let board
+    end
+
+    score
+end
+
+struct PawnSide in
+    pawns Bitboard
+    guards Bitboard
+    behind Bitboard
+    passer_fronts Bitboard
+    middle int64
+    ending int64
+    phalanx int64
+    supported int64
+end
+
+struct PawnEntry in
+    white PawnSide
+    black PawnSide
+end
+
+private const PAWN_INDEX_BITS 13
+private const PAWN_TABLE_SIZE 1 PAWN_INDEX_BITS <<
+private declare pawn_table PawnEntry PAWN_TABLE_SIZE
+
+private func score_pawns side ptr@PawnSide pawns Bitboard enemies Bitboard white bool : in
+    pawns white doubled_pawns let doubled
+    pawns enemies white passed_pawns doubled ~ & let passed
+    passed passed_squares white square_score let bonus
+    doubled count_squares let doubled_count
+    pawns isolated_pawns count_squares let isolated
+    pawns white pawn_attacks let guards
+
+    side PawnSide.pawns pawns !!
+    side PawnSide.guards guards !!
+    side PawnSide.behind pawns white ! pawn_paths !!
+    side PawnSide.passer_fronts passed white pawns_forward !!
+    side PawnSide.middle bonus doubled_count DOUBLED_PENALTY * - isolated ISOLATED_PENALTY * - !!
+    side PawnSide.ending bonus 5 * 4 / doubled_count 12 * - isolated 10 * - !!
+    side PawnSide.phalanx pawns pawns east & count_squares !!
+    side PawnSide.supported guards pawns & count_squares !!
+end
+
+; A zero-filled entry already describes a pawnless board.
+func pawn_entry position ptr@Position : ptr@PawnEntry in
+    position Position.pawns ?? let pawns
+    pawns position Position.white ?? & let white
+    pawns position Position.black ?? & let black
+    white 0x9e3779b97f4a7c15 Bitboard * black 0xd6e8feb86659fd93 Bitboard * + let hash
+    pawn_table hash BOARD_SIZE PAWN_INDEX_BITS - >> int64 + let entry
+
+    if entry PawnEntry.white PawnSide.pawns ?? white != entry PawnEntry.black PawnSide.pawns ?? black != || then
+        entry PawnEntry.white white black true score_pawns
+        entry PawnEntry.black black white false score_pawns
+    end
+
+    entry
+end
