@@ -32,7 +32,7 @@ func check_result game ptr@Game expected string : in
     if result NULL = then "none" let result end
 
     if result expected streq? ! then
-        "expected " eprints expected eprints ", got " eprints result eputs
+        "expected " eprint expected eprint ", got " eprint result eprintln
         false assert
     end
 end
