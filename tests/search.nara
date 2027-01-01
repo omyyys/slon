@@ -227,7 +227,7 @@ func check_best fen string depth int64 expected string : in
     search game depth run_depth
     text search Search.best write_move
 
-    fen prints ": " prints text puts
+    fen print ": " print text println
     text expected streq? expected assert_msg
 end
 
@@ -490,7 +490,7 @@ for [
 ] fen do
     game fen Game.load assert
     game Game.position 2 check_captures let count
-    fen prints ": " prints count printi64 " captures" puts
+    fen print ": " print count print " captures" println
 end
 
 ; Taking a protected pawn or rook with the queen loses her
@@ -938,4 +938,4 @@ search Search.elapsed let elapsed
 elapsed 200 >= elapsed 500 < && "search missed its time limit" assert_msg
 search Search.depth ?? 2 >= assert
 
-"All search tests passed" puts
+"All search tests passed" println

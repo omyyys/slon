@@ -6,21 +6,21 @@ include "input.nara"
 const DEFAULT_MILLISECONDS 1000
 
 func print_position position ptr@Position : in
-    '\n' putchar
+    '\n' print
     7 let rank
     while rank 0 >= do
-        rank 1 + printi64 ' ' putchar
+        rank 1 + print ' ' print
 
         for 0 8 file do
-            ' ' putchar
-            position file rank square_at piece_at putchar
+            ' ' print
+            position file rank square_at piece_at print
         end
 
-        '\n' putchar
+        '\n' print
         rank 1 - let rank
     end
 
-    "\n   a b c d e f g h\n" puts
+    "\n   a b c d e f g h\n" println
 end
 
 func print_moves moves ptr@Array@Move : in
@@ -28,10 +28,10 @@ func print_moves moves ptr@Array@Move : in
 
     for 0 moves Array.len i do
         text moves i Array.& write_move
-        text prints ' ' putchar
+        text print ' ' print
     end
 
-    '\n' putchar
+    '\n' print
 end
 
 func colour_name bool : string in
@@ -77,11 +77,11 @@ func choose_move search ptr@Search game ptr@Game : ptr@Move in
 
     search game Search.run
     text search Search.best write_move
-    "slon plays " prints text puts
+    "slon plays " print text println
 
-    "depth " prints search Search.depth ?? printi64
-    ", " prints search Search.nodes ?? printi64
-    " positions, " prints search Search.elapsed printi64 " ms" puts
+    "depth " print search Search.depth ?? print
+    ", " print search Search.nodes ?? print
+    " positions, " print search Search.elapsed print " ms" println
 
     search Search.best
 end
@@ -95,13 +95,13 @@ func repl : in
     game Game.position let position
     game Game.moves let moves
 
-    "Enter moves in standard notation. Commands: go, moves, board, draw, quit" puts
+    "Enter moves in standard notation. Commands: go, moves, board, draw, quit" println
     position print_position
 
     while true do
-        position Position.white_to_move ?? colour_name prints "> " prints
+        position Position.white_to_move ?? colour_name print "> " print
 
-        if line read_line ! then '\n' putchar return end
+        if line read_line ! then '\n' print return end
         line Buffer.str let input
         input strtrim
 
@@ -111,8 +111,8 @@ func repl : in
         if input "board" streq? then position print_position continue end
 
         if input "draw" streq? then
-            if game Game.draw_claimable? then "Draw claimed, 1/2-1/2" puts return end
-            "A draw needs a threefold repetition or fifty quiet moves" puts
+            if game Game.draw_claimable? then "Draw claimed, 1/2-1/2" println return end
+            "A draw needs a threefold repetition or fifty quiet moves" println
             continue
         end
 
@@ -121,7 +121,7 @@ func repl : in
             limits strtrim
 
             if search Search.limits limits read_limits ! then
-                "Use go, go time MILLISECONDS, go nodes COUNT or go depth COUNT" puts
+                "Use go, go time MILLISECONDS, go nodes COUNT or go depth COUNT" println
                 continue
             end
 
@@ -131,7 +131,7 @@ func repl : in
         end let move
 
         if move NULL = then
-            "Illegal move: " prints input puts
+            "Illegal move: " print input println
             continue
         end
 
@@ -139,9 +139,9 @@ func repl : in
         position print_position
 
         game Game.result let result
-        if result NULL != then result puts return end
+        if result NULL != then result println return end
 
-        if game Game.in_check? then "Check" puts end
+        if game Game.in_check? then "Check" println end
     end
 end
 

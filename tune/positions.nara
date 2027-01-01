@@ -6,7 +6,7 @@ private var game Game
 private var search Search
 
 func field value int64 : in
-    value printi64 ' ' putchar
+    value print ' ' print
 end
 
 func emit_pieces position ptr@Position white bool : in
@@ -50,7 +50,7 @@ func sample index int64 ply int64 features bool : in
         position true emit_pieces
         position false emit_pieces
     end
-    '\n' putchar
+    '\n' print
 end
 
 var line Buffer
@@ -58,7 +58,7 @@ var line Buffer
 if argc 2 = then argv 1 + ?? "--fen" streq? else false end let from_fen
 if argc 2 = then argv 1 + ?? "--features" streq? else false end let features
 if from_fen then search Search.limits Limits.nodes 1024 !! end
-FULL_PHASE puti64
+FULL_PHASE println
 while line read_line do
     if from_fen features || then
         if game line Buffer.str Game.load then index 0 features sample end

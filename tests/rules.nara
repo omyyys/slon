@@ -23,7 +23,7 @@ func check_perft fen string depth int64 expected int64 : in
     position fen read_fen assert
     position depth perft let nodes
 
-    fen prints " depth " prints depth printi64 ": " prints nodes puti64
+    fen print " depth " print depth print ": " print nodes println
     nodes expected = "wrong number of positions" assert_msg
 end
 
@@ -136,4 +136,4 @@ game "Checkmate, 1-0" check_result
 "4k3/8/8/8/8/8/4P3/4K3 w - -" false check_material
 "4k3/8/8/8/8/8/8/4K2R w - -" false check_material
 
-"All rules tests passed" puts
+"All rules tests passed" println

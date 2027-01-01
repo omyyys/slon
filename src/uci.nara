@@ -23,7 +23,7 @@ func read_interruption : bool in
     command strtrim
 
     if command "" streq? then false return end
-    if command "isready" streq? then "readyok" puts false return end
+    if command "isready" streq? then "readyok" println false return end
     if command "stop" streq? then true return end
     if command "quit" streq? then quitting true !! true return end
 
@@ -45,10 +45,10 @@ func print_score score int64 : in
     MATE_SCORE score abs - let plies
 
     if plies LONGEST_MATE > then
-        "cp " prints score printi64
+        "cp " print score print
     else
         plies 1 + 2 / let moves
-        "mate " prints if score 0 > then moves else moves neg end printi64
+        "mate " print if score 0 > then moves else moves neg end print
     end
 end
 
@@ -57,12 +57,12 @@ func print_progress search ptr@Search : in
     text search Search.best write_move
     search Search.nodes ?? search Search.elapsed let nodes elapsed
 
-    "info depth " prints search Search.depth ?? printi64
-    " score " prints search Search.score ?? print_score
-    " nodes " prints nodes printi64
-    " nps " prints nodes 1000 * if elapsed 0 = then 1 else elapsed end / printi64
-    " time " prints elapsed printi64
-    " pv " prints text puts
+    "info depth " print search Search.depth ?? print
+    " score " print search Search.score ?? print_score
+    " nodes " print nodes print
+    " nps " print nodes 1000 * if elapsed 0 = then 1 else elapsed end / print
+    " time " print elapsed print
+    " pv " print text println
 end
 
 ; Whatever sets no limit, such as "go infinite", searches until it is told to stop
@@ -110,8 +110,8 @@ func go text string : in
     limits game Game.position Position.white_to_move ?? text read_go
 
     if game Game.moves Array.len 0 = then
-        "info depth 0 score " prints if game Game.in_check? then "mate 0" else "cp 0" end puts
-        "bestmove 0000" puts
+        "info depth 0 score " print if game Game.in_check? then "mate 0" else "cp 0" end println
+        "bestmove 0000" println
         return
     end
 
@@ -124,7 +124,7 @@ func go text string : in
 
     declare best char MOVE_TEXT_SIZE
     best search Search.best write_move
-    "bestmove " prints best puts
+    "bestmove " print best println
 end
 
 func play_moves text string : in
@@ -134,7 +134,7 @@ func play_moves text string : in
 
         game Game.moves word find_move let move
         if move NULL = then
-            "info string illegal move: " prints word puts
+            "info string illegal move: " print word println
             return
         end
 
@@ -153,11 +153,11 @@ func set_position text string : in
         game Game.start
     elif kind "fen" streq? then
         if game fen Game.load ! then
-            "info string invalid position: " prints fen puts
+            "info string invalid position: " print fen println
             return
         end
     else
-        "info string expected startpos or fen" puts
+        "info string expected startpos or fen" println
         return
     end
 
@@ -165,9 +165,9 @@ func set_position text string : in
 end
 
 func introduce : in
-    "id name slon" puts
-    "id author omyyys" puts
-    "uciok" puts
+    "id name slon" println
+    "id author omyyys" println
+    "uciok" println
 end
 
 func uci : in
@@ -184,7 +184,7 @@ func uci : in
         line Buffer.str next_word let command rest
 
         if command "uci" streq? then introduce
-        elif command "isready" streq? then "readyok" puts
+        elif command "isready" streq? then "readyok" println
         elif command "ucinewgame" streq? then clear_table
         elif command "position" streq? then rest set_position
         elif command "go" streq? then rest go
