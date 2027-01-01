@@ -11,11 +11,11 @@ func Game.play_line game ptr@Game line string : in
     while line ?? '\0' != do
         0 let n
         while line ?? '\0' != line ?? ' ' != && do
-            word n line ?? char$$
+            word n line ?? at!!
             n 1 + let n
             line 1 + let line
         end
-        word n '\0' char$$
+        word n '\0' at!!
         if line ?? ' ' = then line 1 + let line end
 
         game Game.position game Game.moves word coordinate san_to_coordinate word assert_msg

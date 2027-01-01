@@ -98,10 +98,10 @@ end
 private declare offsets int64 256
 
 for 0 KIND_COUNT i do
-    offsets PIECE_KINDS i char?? int64 i 2 * BOARD_SIZE * int64$$
+    offsets PIECE_KINDS i at?? int64 i 2 * BOARD_SIZE * at!!
 end
 
 func piece_index square int64 kind char white bool : int64 in
-    offsets kind int64 int64?? square +
+    offsets kind int64 at?? square +
     if white ! then BOARD_SIZE + end
 end

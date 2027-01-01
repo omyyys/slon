@@ -334,7 +334,7 @@ func check_feature fen string feature int64 expected int64 : in
     declare counts int64 FEATURE_COUNT
     position fen read_fen assert
     position counts evaluation_scores drop drop
-    counts feature int64?? expected = fen assert_msg
+    counts feature at?? expected = fen assert_msg
 end
 
 "4k3/8/8/8/8/8/2P5/N3K3 w - -" RESTRICTED -1 check_feature

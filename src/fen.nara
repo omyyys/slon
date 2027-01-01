@@ -101,7 +101,7 @@ func read_fen position ptr@Position fen string : bool in
     fen skip_spaces let fen
 
     if fen ?? '\0' != fen ?? '-' != && then
-        fen ?? 'a' board_index fen 1 char?? '1' board_index let file rank
+        fen ?? 'a' board_index fen 1 at?? '1' board_index let file rank
         if position file rank en_passant_valid? then
             position Position.en_passant file rank square_at !!
         end

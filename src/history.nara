@@ -16,7 +16,7 @@ private declare history int64 2 BOARD_SIZE * BOARD_SIZE *
 private declare killers Move MAX_DEPTH 1 + KILLERS_PER_PLY *
 
 func clear_history : in
-    history 0 sizeof(int64) 2 * BOARD_SIZE * BOARD_SIZE * memset
+    history 0 sizeof@int64 2 * BOARD_SIZE * BOARD_SIZE * memset
     killers 0 sizeof@Move MAX_DEPTH 1 + * KILLERS_PER_PLY * memset
 end
 

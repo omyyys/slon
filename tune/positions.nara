@@ -11,7 +11,7 @@ end
 
 func emit_pieces position ptr@Position white bool : in
     for 0 KIND_COUNT i do
-        position PIECE_KINDS i char?? white pieces let board
+        position PIECE_KINDS i at?? white pieces let board
 
         while board any? do
             board lowest_square let square
@@ -45,7 +45,7 @@ func sample index int64 ply int64 features bool : in
     middle field ending field score field
 
     if features then
-        for 0 FEATURE_COUNT i do counts i int64?? field end
+        for 0 FEATURE_COUNT i do counts i at?? field end
     else
         position true emit_pieces
         position false emit_pieces

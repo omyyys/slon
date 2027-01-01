@@ -15,16 +15,16 @@ struct San in
 end
 
 func write_square text string square int64 : in
-    text 0 'a' square file_of + char$$
-    text 1 '1' square rank_of + char$$
+    text 0 'a' square file_of + at!!
+    text 1 '1' square rank_of + at!!
 end
 
 ; The missing promotion doubles as the terminator
 func write_move text string move ptr@Move : in
     text move Move.from ?? write_square
     text 2 + move Move.to ?? write_square
-    text 4 move Move.promotion ?? char$$
-    text 5 '\0' char$$
+    text 4 move Move.promotion ?? at!!
+    text 5 '\0' at!!
 end
 
 func find_move moves ptr@Array@Move input string : ptr@Move in
@@ -55,7 +55,7 @@ func parse_san text string bishop bool white bool san ptr@San : bool in
 
     text strlen let n
     while n 0 > do
-        if "+#!?" text n 1 - char?? strcontains? ! then break end
+        if "+#!?" text n 1 - at?? strcontains? ! then break end
         n 1 - let n
     end
 
@@ -72,7 +72,7 @@ func parse_san text string bishop bool white bool san ptr@San : bool in
     end
 
     0 let i
-    text n 1 - char?? let last
+    text n 1 - at?? let last
 
     if "kqrn" text ?? strcontains? bishop || then
         san San.kind text ?? !!
@@ -81,32 +81,32 @@ func parse_san text string bishop bool white bool san ptr@San : bool in
     elif "qrbn" last strcontains? then
         san San.promotion last !!
         n 1 - let n
-        if text n 1 - char?? '=' = then n 1 - let n end
+        if text n 1 - at?? '=' = then n 1 - let n end
     end
 
     n 2 - let n
     if n i < then false return end
 
-    text n char?? 'a' board_index let file
-    text n 1 + char?? '1' board_index let rank
+    text n at?? 'a' board_index let file
+    text n 1 + at?? '1' board_index let rank
     if file UNKNOWN = rank UNKNOWN = || then false return end
     san San.to file rank square_at !!
 
     if n i > then
-        if text n 1 - char?? 'x' = then
+        if text n 1 - at?? 'x' = then
             san San.captures true !!
             n 1 - let n
         end
     end
 
     if i n < then
-        text i char?? 'a' board_index let file
+        text i at?? 'a' board_index let file
         san San.file file !!
         if file UNKNOWN != then i 1 + let i end
     end
 
     if i n < then
-        text i char?? '1' board_index let rank
+        text i at?? '1' board_index let rank
         san San.rank rank !!
         if rank UNKNOWN != then i 1 + let i end
     end
@@ -166,7 +166,7 @@ func san_to_coordinate position ptr@Position moves ptr@Array@Move text string co
     ; Case only decides between the two readings of b when both are legal.
     ; A lowercase b1c3 is a coordinate move, not a bishop on the first rank.
     if matches 0 = lowered ?? 'b' = && then
-        if bishop lowered 1 char?? isdigit? ! || then
+        if bishop lowered 1 at?? isdigit? ! || then
             position moves lowered bishop ! coordinate match_san let matches
         end
     end

@@ -12,9 +12,9 @@ end
 func place_piece position ptr@Position square int64 kind char white bool : in
     square kind white piece_index let index
     position index toggle_piece_key
-    position Position.middlegame dup ?? middlegame_scores index int64?? + !!
-    position Position.endgame dup ?? endgame_scores index int64?? + !!
-    position Position.phase dup ?? phase_weights kind int64 int64?? + !!
+    position Position.middlegame dup ?? middlegame_scores index at?? + !!
+    position Position.endgame dup ?? endgame_scores index at?? + !!
+    position Position.phase dup ?? phase_weights kind int64 at?? + !!
     position kind kind_board square add_square
     position white colour_board square add_square
 end
@@ -22,9 +22,9 @@ end
 func remove_piece position ptr@Position square int64 kind char white bool : in
     square kind white piece_index let index
     position index toggle_piece_key
-    position Position.middlegame dup ?? middlegame_scores index int64?? - !!
-    position Position.endgame dup ?? endgame_scores index int64?? - !!
-    position Position.phase dup ?? phase_weights kind int64 int64?? - !!
+    position Position.middlegame dup ?? middlegame_scores index at?? - !!
+    position Position.endgame dup ?? endgame_scores index at?? - !!
+    position Position.phase dup ?? phase_weights kind int64 at?? - !!
     position kind kind_board square remove_square
     position white colour_board square remove_square
 end
@@ -33,7 +33,7 @@ func start_position position ptr@Position : in
     position 0 sizeof@Position memset
 
     for 0 BOARD_SIZE square do
-        START_SQUARES square char?? let piece
+        START_SQUARES square at?? let piece
         if piece EMPTY != then
             position square piece tolower piece isupper? place_piece
         end

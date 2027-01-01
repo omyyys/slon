@@ -175,9 +175,9 @@ declare phase_weights int64 256
 
 private func fill_scores scores ptr@int64 kind char value int64 squares ptr@int64 : in
     for 0 BOARD_SIZE square do
-        value squares square int64?? + let score
-        scores square A8 ^ kind true piece_index score int64$$
-        scores square kind false piece_index score neg int64$$
+        value squares square at?? + let score
+        scores square A8 ^ kind true piece_index score at!!
+        scores square kind false piece_index score neg at!!
     end
 end
 
@@ -187,7 +187,7 @@ for PIECE_KINDS KIND_COUNT kind do
     endgame_scores kind kind endgame_value ending fill_scores
 end
 
-phase_weights 'n' int64 1 int64$$
-phase_weights 'b' int64 1 int64$$
-phase_weights 'r' int64 2 int64$$
-phase_weights 'q' int64 4 int64$$
+phase_weights 'n' int64 1 at!!
+phase_weights 'b' int64 1 at!!
+phase_weights 'r' int64 2 at!!
+phase_weights 'q' int64 4 at!!

@@ -30,7 +30,7 @@ const LATE_PRUNE_DEPTH 3
 private declare move_logs float64 MAX_MOVES 1 +
 
 for 1 MAX_MOVES 1 + n do
-    move_logs n n float64 math::ln float64$$
+    move_logs n n float64 math::ln at!!
 end
 
 ; Percentages of the target time after which no deeper search starts.
@@ -291,7 +291,7 @@ func quiet_limit position ptr@Position depth int64 beta int64 pv bool check bool
 end
 
 func late_reduction depth int64 index int64 pv bool priority int64 : int64 in
-    move_logs depth float64?? move_logs index 1 + float64?? * 1.75 / 0.8 + int64 let reduction
+    move_logs depth at?? move_logs index 1 + at?? * 1.75 / 0.8 + int64 let reduction
 
     if pv then reduction 1 - let reduction end
     if priority HISTORY_LIMIT 8 / >= then reduction 1 - let reduction

@@ -113,9 +113,9 @@ func exposed_files position ptr@Position white bool behind Bitboard : int64 in
 end
 
 func side_scores position ptr@Position white bool pawns ptr@PawnSide enemy ptr@PawnSide us ptr@Activity features ptr@int64 : int64 int64 in
-    features PHALANX pawns PawnSide.phalanx ?? int64$$
-    features SUPPORTED pawns PawnSide.supported ?? int64$$
-    features BLOCKED_PASSER pawns PawnSide.passer_fronts ?? position occupied_squares & count_squares neg int64$$
+    features PHALANX pawns PawnSide.phalanx ?? at!!
+    features SUPPORTED pawns PawnSide.supported ?? at!!
+    features BLOCKED_PASSER pawns PawnSide.passer_fronts ?? position occupied_squares & count_squares neg at!!
 
     position white enemy PawnSide.guards ?? us activity_scores let mobility end_mobility danger
     position white pawns PawnSide.behind ?? exposed_files let exposed
@@ -142,16 +142,16 @@ func count_features position ptr@Position white bool us ptr@Activity them ptr@Ac
     bishops DARK_SQUARES & any? bishops LIGHT_SQUARES & any? && let pair
     position Position.pawns ?? fill_north fill_south ~ let open_files
 
-    features RESTRICTED us Activity.restricted ?? neg int64$$
-    features SPACE us Activity.pieces ?? far & ours defence | ~ & count_squares int64$$
-    features WEAK_RING ring attacks & defence ~ & count_squares int64$$
-    features SHIELD front front east | front west | pawns & count_squares int64$$
-    features PAWN_THREAT guards targets & count_squares int64$$
-    features MINOR_THREAT us Activity.minors ?? majors & count_squares int64$$
-    features HANGING attacks targets & defence ring | ~ & count_squares int64$$
-    features BISHOP_PAIR if pair then 1 else 0 end int64$$
-    features DEFENDED_MINOR guards minors & count_squares int64$$
-    features OPEN_ROOK position 'r' white pieces open_files & count_squares int64$$
+    features RESTRICTED us Activity.restricted ?? neg at!!
+    features SPACE us Activity.pieces ?? far & ours defence | ~ & count_squares at!!
+    features WEAK_RING ring attacks & defence ~ & count_squares at!!
+    features SHIELD front front east | front west | pawns & count_squares at!!
+    features PAWN_THREAT guards targets & count_squares at!!
+    features MINOR_THREAT us Activity.minors ?? majors & count_squares at!!
+    features HANGING attacks targets & defence ring | ~ & count_squares at!!
+    features BISHOP_PAIR if pair then 1 else 0 end at!!
+    features DEFENDED_MINOR guards minors & count_squares at!!
+    features OPEN_ROOK position 'r' white pieces open_files & count_squares at!!
 end
 
 func evaluation_scores position ptr@Position differences ptr@int64 : int64 int64 in
@@ -170,10 +170,10 @@ func evaluation_scores position ptr@Position differences ptr@int64 : int64 int64
     position Position.endgame ?? end_white + end_black - let ending
 
     for 0 FEATURE_COUNT i do
-        differences i int64?? second i int64?? - let difference
-        differences i difference int64$$
-        middle middle_weights i int64?? difference * + let middle
-        ending ending_weights i int64?? difference * + let ending
+        differences i at?? second i at?? - let difference
+        differences i difference at!!
+        middle middle_weights i at?? difference * + let middle
+        ending ending_weights i at?? difference * + let ending
     end
 
     middle ending
