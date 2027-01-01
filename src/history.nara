@@ -21,7 +21,7 @@ func clear_history : in
 end
 
 private func history_entry move ptr@Move white bool : ptr@int64 in
-    history white BOARD_SIZE * move Move.from ?? + BOARD_SIZE * + move Move.to ?? +
+    history white int64 BOARD_SIZE * move Move.from ?? + BOARD_SIZE * + move Move.to ?? +
 end
 
 func same_squares? a ptr@Move b ptr@Move : bool in
