@@ -100,14 +100,21 @@ func Search.enter_node search ptr@Search : bool in
     true
 end
 
-; One repetition is enough, since a side that can repeat once can repeat again
+; Break cycles within the search. Before the root, require a claimable repetition.
 func Search.repeated? search ptr@Search position ptr@Position : bool in
     search Search.line Array.len let last
     last position Position.quiet_plies ?? - let first
     if first 0 < then 0 let first end
 
+    search Search.root_length ?? 1 - let root
+    1 let occurrences
+
     for first last i do
-        if search Search.line i Array.& position same_position? then true return end
+        if search Search.line i Array.& position same_position? then
+            if i root >= then true return end
+            occurrences 1 + let occurrences
+            if occurrences CLAIMABLE_REPETITIONS >= then true return end
+        end
     end
 
     false

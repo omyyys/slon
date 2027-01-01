@@ -281,8 +281,8 @@ end
 120 -72 FULL_PHASE 2 / tapered_score 24 = assert
 120 -72 FULL_PHASE 4 / tapered_score -24 = assert
 
-"4k3/8/8/8/4P3/8/8/4K3 w - -" evaluate_fen 142 = assert
-"r3k2r/8/8/8/4P3/8/8/R3K2R w KQkq -" evaluate_fen 141 = assert
+"4k3/8/8/8/4P3/8/8/4K3 w - -" evaluate_fen 132 = assert
+"r3k2r/8/8/8/4P3/8/8/R3K2R w KQkq -" evaluate_fen 134 = assert
 
 func check_promotion_phase : in
     game "1nbqkbnr/Pppppppp/8/8/8/8/1PPPPPPP/RNBQKBNR w KQk -" Game.load assert
@@ -324,6 +324,7 @@ for [
     "r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ -"
     "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - -"
     "8/5k2/8/8/3P4/8/8/K7 b - -"
+    "7b/7P/1p4P1/1Pp1pPk1/p1P1P3/n2BK3/8/8 w - -"
 ] fen do fen check_colours end
 
 "4k3/8/8/8/8/8/8/N3K3 w - -" evaluate_fen 252 = assert
@@ -348,6 +349,19 @@ kingside PHALANX 2 check_feature
 "4k3/8/4n3/4P3/8/8/8/4K3 w - -" BLOCKED_PASSER -1 check_feature
 "4k3/8/3n4/4P3/8/8/8/4K3 b - -" BLOCKED_PASSER 0 check_feature
 "4k3/8/4n3/4P3/8/8/8/4K3 w - -" BLOCKED_PASSER -1 check_feature
+
+"k7/8/4P3/8/8/8/8/K7 w - -" let free_passer
+free_passer PASSER_CLEAR 3 check_feature
+free_passer PASSER_KINGS -6 check_feature
+"k7/8/3KP3/8/8/8/8/8 w - -" PASSER_KINGS 9 check_feature
+"4k3/8/4P3/8/8/8/8/K7 w - -" PASSER_KINGS -15 check_feature
+"4k3/8/4P3/8/8/8/8/K7 w - -" PASSER_CLEAR 0 check_feature
+"k3b3/8/4P3/8/8/8/8/K7 w - -" PASSER_CLEAR 0 check_feature
+"k7/3b4/4P3/8/8/8/8/K7 w - -" PASSER_UNSAFE -3 check_feature
+"k7/3b4/4P3/8/8/8/8/K7 w - -" PASSER_CLEAR 0 check_feature
+"k7/3b1K2/4P3/8/8/8/8/8 w - -" PASSER_UNSAFE 0 check_feature
+free_passer PASSER_CLEAR 3 check_feature
+"7k/8/8/8/8/8/p7/7K b - -" PASSER_CLEAR -4 check_feature
 
 func check_pawn_entry : in
     var position Position
@@ -563,7 +577,18 @@ var repeat Position
 repeat start_position
 search repeat Search.repeated? ! assert
 repeat Position.quiet_plies 4 !!
+search repeat Search.repeated? ! assert
+
+search Search.root_length 1 !!
 search repeat Search.repeated? assert
+
+game "Ng8 Nf3 Nf6 Ng1" Game.play_line
+search game 1 run_depth
+repeat Position.quiet_plies 8 !!
+search repeat Search.repeated? assert
+
+repeat Position.quiet_plies 4 !!
+search repeat Search.repeated? ! assert
 
 func key_after line string : uint64 in
     game Game.start

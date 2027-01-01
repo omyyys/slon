@@ -79,6 +79,9 @@ LIMITS = {
     "BISHOP_PAIR": (35, 40),
     "DEFENDED_MINOR": (12, 12),
     "OPEN_ROOK": (18, 15),
+    "PASSER_KINGS": (0, 6),
+    "PASSER_UNSAFE": (0, 25),
+    "PASSER_CLEAR": (0, 25),
 }
 
 WEIGHTS = re.compile(r"\[ ([0-9 ]+) \] drop let (middle|ending)_weights")

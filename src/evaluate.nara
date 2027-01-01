@@ -21,10 +21,13 @@ const HANGING 9
 const BISHOP_PAIR 10
 const DEFENDED_MINOR 11
 const OPEN_ROOK 12
-const FEATURE_COUNT 13
+const PASSER_KINGS 13
+const PASSER_UNSAFE 14
+const PASSER_CLEAR 15
+const FEATURE_COUNT 16
 
-[ 10 3 14 10 4 0 12 29 20 25 35 0 18 ] drop let middle_weights
-[ 10 0 0 0 12 10 20 8 20 19 40 12 15 ] drop let ending_weights
+[ 10 3 14 10 4 0 12 29 20 25 35 0 18 0 0 0 ] drop let middle_weights
+[ 10 0 0 0 12 10 20 8 20 19 40 12 15 6 4 11 ] drop let ending_weights
 
 ; Falls from FULL_PHASE to zero as the pieces are exchanged
 func game_phase position ptr@Position : int64 in
@@ -115,7 +118,6 @@ end
 func side_scores position ptr@Position white bool pawns ptr@PawnSide enemy ptr@PawnSide us ptr@Activity features ptr@int64 : int64 int64 in
     features PHALANX pawns PawnSide.phalanx ?? at!!
     features SUPPORTED pawns PawnSide.supported ?? at!!
-    features BLOCKED_PASSER pawns PawnSide.passer_fronts ?? position occupied_squares & count_squares neg at!!
 
     position white enemy PawnSide.guards ?? us activity_scores let mobility end_mobility danger
     position white pawns PawnSide.behind ?? exposed_files let exposed
@@ -124,7 +126,40 @@ func side_scores position ptr@Position white bool pawns ptr@PawnSide enemy ptr@P
     pawns PawnSide.ending ?? end_mobility +
 end
 
-func count_features position ptr@Position white bool us ptr@Activity them ptr@Activity features ptr@int64 : in
+private func king_distance a int64 b int64 : int64 in
+    a file_of b file_of - abs let files
+    a rank_of b rank_of - abs let ranks
+    if files ranks > then files else ranks end
+end
+
+private func count_passers position ptr@Position white bool fronts Bitboard attacks Bitboard defence Bitboard features ptr@int64 : in
+    0 0 0 let kings unsafe clear
+
+    if fronts any? then
+        position white king_square let ours
+        position white ! king_square let theirs
+        position occupied_squares let occupied
+
+        while fronts any? do
+            fronts lowest_square let front
+            if white then front rank_of 3 - else 4 front rank_of - end let weight
+            front square_board let step
+            step white pawn_paths step | let path
+
+            theirs front king_distance ours front king_distance - weight * kings + let kings
+            if path defence & attacks ~ & any? then unsafe weight - let unsafe end
+            if path occupied defence | & none? then clear weight + let clear end
+
+            fronts without_lowest let fronts
+        end
+    end
+
+    features PASSER_KINGS kings at!!
+    features PASSER_UNSAFE unsafe at!!
+    features PASSER_CLEAR clear at!!
+end
+
+func count_features position ptr@Position white bool fronts Bitboard us ptr@Activity them ptr@Activity features ptr@int64 : in
     position white colour_board ?? let ours
     position white ! colour_board ?? let theirs
     position Position.pawns ?? ours & let pawns
@@ -141,6 +176,9 @@ func count_features position ptr@Position white bool us ptr@Activity them ptr@Ac
     position 'k' white pieces white pawns_forward let front
     bishops DARK_SQUARES & any? bishops LIGHT_SQUARES & any? && let pair
     position Position.pawns ?? fill_north fill_south ~ let open_files
+
+    position white fronts far & attacks them Activity.enemy_ring ?? | defence ring | features count_passers
+    features BLOCKED_PASSER fronts position occupied_squares & count_squares neg at!!
 
     features RESTRICTED us Activity.restricted ?? neg at!!
     features SPACE us Activity.pieces ?? far & ours defence | ~ & count_squares at!!
@@ -163,8 +201,8 @@ func evaluation_scores position ptr@Position differences ptr@int64 : int64 int64
     position true wp bp us differences side_scores let white end_white
     position false bp wp them second side_scores let black end_black
 
-    position true us them differences count_features
-    position false them us second count_features
+    position true wp PawnSide.passer_fronts ?? us them differences count_features
+    position false bp PawnSide.passer_fronts ?? them us second count_features
 
     position Position.middlegame ?? white + black - let middle
     position Position.endgame ?? end_white + end_black - let ending
